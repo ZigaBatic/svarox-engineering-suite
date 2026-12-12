@@ -28,6 +28,7 @@ Verzija 0.1 (12. 12. 2026). Vsaka odločitev ima oznako; programska koda se skli
 | D21 | Izdaja strankinega chuta | Po odobritvi strankinega projekta se glavni sestav chuta preimenuje v ERP številko (ime datoteke + Part Number) in prestavi v knjižnico `01_Master_modeli\<skupina>\`; zaloga se vodi po tej številki. Projektna številka ostane v iProperty in v povezavi projekt–dokument. Nov projekt z enakim chutom kliče obstoječi knjižnični chute. Glavni sestav ima samo knjižnične komponente z ERP številkami: začetek, konec in vmesni linki (če je začetek/konec sam sestav, je tudi ta izdan v knjižnico po D15). Projektnih podsestavov ni. Drugačno število linkov (dolžina) = drug chute = nova ERP številka. | 12. 12. 2026 |
 | D22 | Kupljeni in standardni kosi | Vijaki, zatiči, vzmeti in drugi kupljeni kosi dobijo ERP številko iz istega števca (D16) – brez tega ni zaloge v e-računih. | 12. 12. 2026 |
 | D23 | Imena map skupin | `10_5_56x45`, `20_7_62x51`, `30_12_7x99`, `70_30x173`, `80_40x53` (GMG = 40×53 mm HV). | 12. 12. 2026 |
+| D24 | Varnostni popravki | Varnostne popravke odvisnosti izvajamo sproti in čim hitreje. Prevajanje se ustavi, če je katerikoli paket (tudi posredni) ranljiv (NuGet Audit = napaka). Dependabot tedensko preveri pakete in GitHub Actions. | 12. 12. 2026 |
 | D12 | Runtime | `net10.0-windows` (Inventor 2027 teče na .NET 10). | 12. 12. 2026 (predlog) |
 
 ## Predpostavke (veljajo do preklica)

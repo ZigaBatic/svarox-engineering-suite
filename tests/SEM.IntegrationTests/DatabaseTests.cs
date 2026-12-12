@@ -182,6 +182,17 @@ public class AuditAndUserTests
     }
 
     [Fact]
+    public void Sqlite_engine_has_security_fix()
+    {
+        // CVE-2025-6965: popravljeno v SQLite 3.50.2 (D24).
+        using var t = new TestFolder();
+        var db = new SqliteDatabaseProvider(t.Combine("Database", "sem.db"));
+        using var c = db.OpenConnection();
+        var version = Version.Parse(c.ExecuteScalar<string>("SELECT sqlite_version()")!);
+        Assert.True(version >= new Version(3, 50, 2), $"SQLite {version} je ranljiv (potrebno >= 3.50.2).");
+    }
+
+    [Fact]
     public void Foreign_keys_are_enforced()
     {
         using var t = new TestFolder();
