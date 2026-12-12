@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Engineering Manager – glavna aplikacija (WPF, MVVM). Ne referencira Inventorja (SRS 25). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>SEM.App</RootNamespace>
+    <AssemblyName>EngineeringManager</AssemblyName>
+    <!-- Omogoča prevajanje tudi na CI strežniku brez Windows (sicer brez učinka). -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SEM.Core\SEM.Core.csproj" />
+    <ProjectReference Include="..\SEM.Logging\SEM.Logging.csproj" />
+    <ProjectReference Include="..\SEM.Storage\SEM.Storage.csproj" />
+    <ProjectReference Include="..\SEM.Database\SEM.Database.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Privzeta konfiguracija (samo za branje) gre v config\ poleg EXE. -->
+    <None Include="..\..\config\default.json" Link="config\default.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tehnični log (datoteka, dnevna rotacija, arhiv) in vmesnik za Audit Trail. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>SEM.Logging</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SEM.Core\SEM.Core.csproj" />
+  </ItemGroup>
+</Project>

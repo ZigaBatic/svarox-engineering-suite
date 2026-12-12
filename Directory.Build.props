@@ -1,0 +1,14 @@
+<Project>
+  <!-- Skupne nastavitve za vse projekte rešitve SVAROX Engineering Suite -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>0.1.0</Version>
+    <Company>SVAROX DEFENCE</Company>
+    <Product>SVAROX Engineering Suite</Product>
+    <Copyright>SVAROX DEFENCE</Copyright>
+    <Deterministic>true</Deterministic>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+</Project>

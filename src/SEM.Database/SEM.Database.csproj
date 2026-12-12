@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Podatkovna plast: IDatabaseProvider, SQLite (WAL, FK), migracije, Audit Trail, uporabniki. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>SEM.Database</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SEM.Core\SEM.Core.csproj" />
+    <ProjectReference Include="..\SEM.Logging\SEM.Logging.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SEM.IntegrationTests" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="Dapper" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Migracije so v repozitoriju v database/migrations/sqlite; vgrajene v DLL, da jih ni mogoče izgubiti. -->
+    <EmbeddedResource Include="..\..\database\migrations\sqlite\*.sql" LogicalName="migrations/sqlite/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

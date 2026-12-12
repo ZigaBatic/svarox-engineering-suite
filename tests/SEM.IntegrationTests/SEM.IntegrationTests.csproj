@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Baza SQLite (resnična datoteka v začasni mapi) in datotečni sistem. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\SEM.Core\SEM.Core.csproj" />
+    <ProjectReference Include="..\..\src\SEM.Logging\SEM.Logging.csproj" />
+    <ProjectReference Include="..\..\src\SEM.Storage\SEM.Storage.csproj" />
+    <ProjectReference Include="..\..\src\SEM.Database\SEM.Database.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\SEM.UnitTests\TestFolder.cs" Link="TestFolder.cs" />
+  </ItemGroup>
+</Project>

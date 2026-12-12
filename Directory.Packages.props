@@ -1,0 +1,14 @@
+<Project>
+  <!-- Centralno upravljanje verzij NuGet paketov. Samo brezplačni paketi (SRS 3). -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.0" />   <!-- MIT -->
+    <PackageVersion Include="Dapper" Version="2.1.66" />                  <!-- Apache 2.0 -->
+    <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.0" />     <!-- MIT -->
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />  <!-- MIT -->
+    <PackageVersion Include="xunit" Version="2.9.3" />                     <!-- Apache 2.0 -->
+    <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.0" /> <!-- Apache 2.0 -->
+  </ItemGroup>
+</Project>

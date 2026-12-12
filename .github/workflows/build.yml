@@ -1,0 +1,49 @@
+# Samodejno prevajanje in testi na Windows ob vsaki spremembi (faza 01 dalje).
+# Inventor na GitHubu ni nameščen – testi z Inventorjem se izvajajo ročno (InventorTests, faza 03).
+name: build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore SVAROX_Engineering_Suite.sln
+
+      - name: Build
+        run: dotnet build SVAROX_Engineering_Suite.sln -c Release --no-restore
+
+      - name: Test
+        run: dotnet test SVAROX_Engineering_Suite.sln -c Release --no-build --logger "trx;LogFileName=results.trx" --results-directory TestResults
+
+      - name: Publish Engineering Manager
+        run: dotnet publish src/SEM.App/SEM.App.csproj -c Release -r win-x64 --self-contained false -o publish/EngineeringManager
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: TestResults
+
+      - name: Upload Engineering Manager
+        uses: actions/upload-artifact@v4
+        with:
+          name: EngineeringManager-win-x64
+          path: publish/EngineeringManager
+          retention-days: 14

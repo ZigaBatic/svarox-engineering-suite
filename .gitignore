@@ -1,0 +1,18 @@
+# Build
+bin/
+obj/
+publish/
+TestResults/
+*.user
+*.suo
+.vs/
+
+# Lokalne baze in logi (nikoli v repozitorij)
+*.db
+*.db-wal
+*.db-shm
+*.log
+
+# Inventor začasne datoteke
+OldVersions/
+*.lck

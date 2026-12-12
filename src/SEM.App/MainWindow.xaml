@@ -1,0 +1,145 @@
+<Window x:Class="SEM.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:SEM.App.ViewModels"
+        xmlns:diag="clr-namespace:SEM.Core.Diagnostics;assembly=SEM.Core"
+        Title="{Binding WindowTitle}" Width="1100" Height="720" MinWidth="800" MinHeight="500"
+        WindowStartupLocation="CenterScreen">
+
+    <Window.Resources>
+        <!-- Tabela ime / vrednost -->
+        <DataTemplate x:Key="InfoRowTemplate" DataType="{x:Type vm:InfoRow}">
+            <Grid Margin="0,2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="190" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Name}" Foreground="{StaticResource MutedBrush}" />
+                <TextBox Grid.Column="1" Text="{Binding Value, Mode=OneWay}" IsReadOnly="True" BorderThickness="0"
+                         Background="Transparent" TextWrapping="Wrap" />
+            </Grid>
+        </DataTemplate>
+
+        <!-- Pregled -->
+        <DataTemplate DataType="{x:Type vm:OverviewViewModel}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Text="Pregled" Style="{StaticResource PageTitle}" />
+                    <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource InfoRowTemplate}" />
+                    <TextBlock Text="Skupine projektov (iz baze)" Style="{StaticResource SectionTitle}" />
+                    <ItemsControl ItemsSource="{Binding Groups}" ItemTemplate="{StaticResource InfoRowTemplate}" />
+                    <TextBlock Text="Plasti konfiguracije (uporabnik &gt; računalnik &gt; centralno &gt; privzeto)" Style="{StaticResource SectionTitle}" />
+                    <ItemsControl ItemsSource="{Binding ConfigSources}" ItemTemplate="{StaticResource InfoRowTemplate}" />
+                </StackPanel>
+            </ScrollViewer>
+        </DataTemplate>
+
+        <!-- Nastavitve -->
+        <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Text="Nastavitve" Style="{StaticResource PageTitle}" />
+                    <Border Padding="10" Margin="0,0,0,12" Background="#FFF4E5" BorderBrush="#F0B35B" BorderThickness="1">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsStorageRootMissing}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <TextBlock TextWrapping="Wrap"
+                                   Text="Osnovna lokacija še ni nastavljena. Izberi mapo, ki vsebuje 01_Projekti in 02_Knjižnica (npr. mapo podjetja v Dropboxu ali na strežniku)." />
+                    </Border>
+
+                    <TextBlock Text="Osnovna lokacija (StorageRoot)" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="{Binding CurrentStorageRoot}" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8" />
+                    <DockPanel LastChildFill="True" Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" Content="Prebrskaj …" Command="{Binding BrowseCommand}" Margin="8,0,0,0" />
+                        <TextBox Text="{Binding NewStorageRoot, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center" />
+                    </DockPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <Button Content="Uporabi" Command="{Binding ApplyCommand}" />
+                        <Button Content="Odpri mapo nastavitev" Command="{Binding OpenConfigFolderCommand}" />
+                    </StackPanel>
+                    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
+                               Text="Sprememba zapiše samo eno vrednost v machine.json (pred tem varnostna kopija). Mape se ne premikajo, ne ustvarjajo in ne brišejo." />
+                    <TextBlock Text="{Binding MachineConfigFile, StringFormat=Datoteka: {0}}" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" />
+                    <TextBox Text="{Binding Status, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" Margin="0,12,0,0"
+                             MinHeight="80" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" />
+                </StackPanel>
+            </ScrollViewer>
+        </DataTemplate>
+
+        <!-- Diagnostika -->
+        <DataTemplate DataType="{x:Type vm:DiagnosticsViewModel}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                    <TextBlock Text="Diagnostika" Style="{StaticResource PageTitle}" Margin="0,0,16,0" />
+                    <Button Content="Osveži" Command="{Binding RefreshCommand}" VerticalAlignment="Top" />
+                </StackPanel>
+                <ListView ItemsSource="{Binding Items}">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Severity}" Value="{x:Static diag:DiagnosticSeverity.Error}">
+                                    <Setter Property="Foreground" Value="#B91C1C" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Severity}" Value="{x:Static diag:DiagnosticSeverity.Warning}">
+                                    <Setter Property="Foreground" Value="#B45309" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.View>
+                        <GridView>
+                            <GridViewColumn Header="Stanje" Width="80" DisplayMemberBinding="{Binding Severity}" />
+                            <GridViewColumn Header="Preverjanje" Width="220" DisplayMemberBinding="{Binding Check}" />
+                            <GridViewColumn Header="Podrobnosti" Width="700" DisplayMemberBinding="{Binding Detail}" />
+                        </GridView>
+                    </ListView.View>
+                </ListView>
+            </DockPanel>
+        </DataTemplate>
+
+        <!-- Log -->
+        <DataTemplate DataType="{x:Type vm:LogViewModel}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                    <TextBlock Text="Log" Style="{StaticResource PageTitle}" Margin="0,0,16,0" />
+                    <Button Content="Osveži" Command="{Binding RefreshCommand}" VerticalAlignment="Top" />
+                    <Button Content="Odpri mapo logov" Command="{Binding OpenFolderCommand}" VerticalAlignment="Top" />
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Top" Text="{Binding LogFile}" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,6" />
+                <TabControl>
+                    <TabItem Header="Tehnični log (danes, najnovejše zgoraj)">
+                        <ListBox ItemsSource="{Binding Lines}" FontFamily="Consolas" FontSize="12" />
+                    </TabItem>
+                    <TabItem Header="Audit Trail (zadnjih 100)">
+                        <ListBox ItemsSource="{Binding AuditLines}" FontFamily="Consolas" FontSize="12" />
+                    </TabItem>
+                </TabControl>
+            </DockPanel>
+        </DataTemplate>
+    </Window.Resources>
+
+    <DockPanel>
+        <Border DockPanel.Dock="Left" Width="200" Background="{StaticResource AccentBrush}">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="SVAROX" Foreground="White" FontSize="22" FontWeight="Bold" Margin="16,16,16,0" />
+                <TextBlock DockPanel.Dock="Top" Text="Engineering Manager" Foreground="#CBD5E1" Margin="16,0,16,16" />
+                <ListBox ItemsSource="{Binding Pages}" SelectedItem="{Binding SelectedPage}" Background="Transparent"
+                         BorderThickness="0" Foreground="White" FontSize="14">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Title}" Padding="12,6" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+        <ContentControl Content="{Binding SelectedPage}" Margin="20" />
+    </DockPanel>
+</Window>

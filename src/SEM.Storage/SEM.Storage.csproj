@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Storage Manager: dostop do datotek, SHA-256, premik osnovne lokacije, preverjanje registriranih datotek. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>SEM.Storage</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SEM.Core\SEM.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Skupno jedro: konfiguracija, poti, rezultati, uporabnik. Brez zunanjih odvisnosti. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>SEM.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SEM.UnitTests" />
+  </ItemGroup>
+</Project>

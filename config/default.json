@@ -1,0 +1,61 @@
+{
+  "SchemaVersion": 1,
+  "StorageRoot": null,
+  "ProjectsRoot": "01_Projekti",
+  "DevelopmentProjectsRoot": "{ProjectsRoot}\\01_Razvojni projekti\\{GroupFolder}",
+  "CustomerProjectsRoot": "{ProjectsRoot}\\{GroupFolder}",
+  "LibraryRoot": "02_Knjižnica",
+  "MasterModelsRoot": "{LibraryRoot}\\01_Master_modeli",
+  "InventorTemplatesRoot": "{LibraryRoot}\\02_Templates",
+  "ExternalRulesRoot": "{LibraryRoot}\\03_iLogic",
+  "ReferenceListsRoot": "{LibraryRoot}\\04_Seznami",
+  "InventorDesignDataRoot": "{LibraryRoot}\\05_Nastavitve_inventor\\01_Design Data",
+  "MaterialLibrariesRoot": "{LibraryRoot}\\05_Nastavitve_inventor\\02_Material Database\\02_Inventor",
+  "ApplicationOptionsRoot": "{LibraryRoot}\\05_Nastavitve_inventor\\03_Application Options",
+  "ProjectTemplateRoot": "{LibraryRoot}\\06_Projektna_predloga",
+  "CalculatorRoot": "{LibraryRoot}\\07_Kalkulatorji",
+  "EngineeringManagerRoot": "{LibraryRoot}\\08_Engineering_Manager",
+  "ReportTemplatesRoot": "{LibraryRoot}\\09_Predloge_porocil",
+  "DocumentationRoot": "{EngineeringManagerRoot}\\04_Documentation",
+  "BackupRoot": "{EngineeringManagerRoot}\\05_Backup",
+  "CentralConfigFile": "{EngineeringManagerRoot}\\02_Configuration\\central.json",
+  "LogsRoot": "%LOCALAPPDATA%\\SVAROX\\Engineering Suite\\Logs",
+  "LogRetentionDays": 30,
+  "DatabaseProvider": "Sqlite",
+  "DatabaseLocation": "%LOCALAPPDATA%\\SVAROX\\Engineering Suite\\Database\\sem.db",
+  "InventorVersion": "2027",
+  "Numbering": {
+    "ProjectNumberPattern": "{TypePrefix}{GroupCode}_{Seq:0000}",
+    "TypePrefix": { "Customer": "", "Development": "R" },
+    "PartNumberPattern": "{ProjectNumber}-{Levels:00,_}",
+    "PartNumberLevelDigits": 2,
+    "PartNumberMaxLevels": null,
+    "ProjectFolderPattern": "{ProjectNumber}_{Title}",
+    "SequenceScope": "GroupAndType"
+  },
+  "Revisions": { "FirstRevision": 1, "Format": "Numeric", "NewRevisionNewErpNumber": true },
+  "Erp": {
+    "NumberPattern": "{Seq:000000}",
+    "Source": "EngineeringManager",
+    "Target": "e-racuni",
+    "Sync": "ExportFile",
+    "ExportFormat": "xlsx",
+    "ExportSchedule": "Weekly",
+    "ExportFolder": null,
+    "FirstNumber": 1
+  },
+  "Company": { "Ncage": null },
+  "Validation": {
+    "RequiredFolders": [
+      "ProjectsRoot", "LibraryRoot", "MasterModelsRoot", "InventorTemplatesRoot", "ExternalRulesRoot",
+      "InventorDesignDataRoot", "MaterialLibrariesRoot", "ApplicationOptionsRoot", "ProjectTemplateRoot"
+    ],
+    "OptionalFolders": [ "ReferenceListsRoot", "CalculatorRoot", "EngineeringManagerRoot", "ReportTemplatesRoot" ],
+    "RequiredFiles": [
+      { "Root": "InventorTemplatesRoot", "File": "Model_SVAROX.ipt" },
+      { "Root": "InventorTemplatesRoot", "File": "Assembly_SVAROX.iam" },
+      { "Root": "InventorTemplatesRoot", "File": "Drawing_SVAROX.idw" },
+      { "Root": "MaterialLibrariesRoot", "File": "SVAROX_Materials.adsklib" }
+    ]
+  }
+}
