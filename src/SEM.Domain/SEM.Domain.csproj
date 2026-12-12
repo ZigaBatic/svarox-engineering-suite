@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Domena: vrednostni tipi in pravila številčenja/poimenovanja. Brez zunanjih odvisnosti (samo SEM.Core). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>SEM.Domain</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SEM.Core\SEM.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -9,14 +9,14 @@ Verzija 0.1 (12. 12. 2026) · SRS točke 5, 13 · usklajeno z inventuro 12. 12. 
 ├── 01_Projekti\
 │   ├── 00_Struktura projekta template\      → premakne uporabnik v 02_Knjižnica\06_Projektna_predloga (ročno)
 │   ├── 01_Razvojni projekti\                razvojni projekti – enak sistem map skupin (D3)
-│   │   ├── 30_12_7x99\                      mapa skupine (danes: obstoječi projekt z IPJ + CAD – O-5)
-│   │   │   └── R30_0001_<naziv>\            razvojni projekt
+│   │   ├── 30_12_7x99\                      mapa skupine (obstoječi projekt se uredi v R30_0001-12_7_SIDEC_2026 – O-5 zaprto)
+│   │   │   └── R30_0001-<naziv>\            razvojni projekt
 │   │   └── 70_30x173\                       mapa skupine (danes: SolidWorks podatki)
 │   ├── 10_5_56x45\                          mapa skupine – samo projekti strank (D23)
 │   ├── 20_7_62x51\                          mapa skupine (ime potrditi)
 │   ├── 30_12_7x99\                          mapa skupine (obstaja od 12. 12. 2026)
-│   │   ├── 30_0001_<stranka>\               projekt stranke (D13) – v mapah skupin samo strankini
-│   │   └── 30_0002_<stranka>\
+│   │   ├── 30_0001-<stranka>\               projekt stranke (D13) – v mapah skupin samo strankini
+│   │   └── 30_0002-<stranka>\
 │   └── …
 └── 02_Knjižnica\
     ├── 01_Master_modeli\                    izhodiščni in izdani modeli (D7)
@@ -40,12 +40,14 @@ Program **nikoli samodejno ne premika ali preimenuje** obstoječih map (SRS 5, 1
 
 ## Projekt (iz 06_Projektna_predloga)
 
+Ena predloga z manifestom `template.json` (D26); naziv v imenu mape po D25, ločilo vezaj (D13).
+
 Razvojni projekt (inventura: obstoječa predloga ima v 03_Podatki dve podmapi):
 ```text
-01_Razvojni projekti\30_12_7x99\R30_0001_<naziv>\
+01_Razvojni projekti\30_12_7x99\R30_0001-<naziv>\
 ├── 01_Projektno vodenje\
 ├── 02_CAD\
-│   └── R30_0001_<naziv>.ipj           (ime IPJ = ime mape projekta, D13)
+│   └── R30_0001-<naziv>.ipj           (ime IPJ = ime mape projekta, D13; kopija predložnega IPJ, D27)
 ├── 03_Podatki\
 │   ├── 01_Vhodni_podatki\
 │   └── 02_Izhodni_podatki\
@@ -53,9 +55,11 @@ Razvojni projekt (inventura: obstoječa predloga ima v 03_Podatki dve podmapi):
 ├── 05_Kvaliteta\
 └── 99_Arhiv\
 ```
-Strankin projekt (`30_12_7x99\30_0001_<stranka>\`): enako + `06_Porocila\01_Draft`, `02_Released`, `99_Arhiv` (SRS 13, 22).
+Strankin projekt (`30_12_7x99\30_0001-<stranka>\`): enako + `06_Porocila\01_Draft`, `02_Released`, `99_Arhiv` (SRS 13, 22).
 
-Opombe iz inventure (uskladiti v predlogi): obstoječa predloga ima `01_Projektno Vodenje` (veliki V) in `01_Vhodni Podatki` / `02_Izhodni_podatki` (mešano presledek/podčrtaj) → predlog: poenotiti na `01_Projektno vodenje`, `01_Vhodni_podatki`, `02_Izhodni_podatki`.
+V `03_Podatki\01_Vhodni_podatki` se iz predloge kopira `<številka>_Opis_projekta.docx` (D26).
+
+Imena map so poenotena (potrjeno v fazi 02): `01_Projektno vodenje`, `01_Vhodni_podatki`, `02_Izhodni_podatki` (prej v inventuri `01_Projektno Vodenje`, `01_Vhodni Podatki`).
 
 ## CAD v 02_CAD
 - Vse IPT/IAM/IDW v `02_CAD` (SRS 13). Plosko (dogovor 3. 12.) – obstoječi 30_12_7x99 ima podmape (01_CAD, 02_Orodja za zvijanje) → ostane, dokler ga uporabnik ne umesti.

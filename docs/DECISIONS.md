@@ -1,6 +1,6 @@
 # Odločitve in odprta vprašanja (Phase 00)
 
-Verzija 0.1 (12. 12. 2026). Vsaka odločitev ima oznako; programska koda se sklicuje na oznako.
+Verzija 0.2 (12. 12. 2026 – faza 02: D3/D13 vezaj, D25–D28, O-5 zaprto). Vsaka odločitev ima oznako; programska koda se sklicuje na oznako.
 
 ## Potrjeno
 
@@ -8,7 +8,7 @@ Verzija 0.1 (12. 12. 2026). Vsaka odločitev ima oznako; programska koda se skli
 |---|---|---|---|
 | D1 | Številke | Samo številke, brez črk – **izjema: razvojni projekti imajo predpono `R`**. Strankin projekt `GG_NNNN` (npr. `30_0001`), razvojni `RGG_NNNN` (npr. `R30_0001`); kos `30_0001-01_01_01` oz. `R30_0001-01_01_01`; polja za projektom 2-mestna. | 12. 12. 2026 |
 | D2 | Skupine | 10 = 5,56; 20 = 7,62; 30 = 12,7; ostale po šifrantu (prej 100–800). Nazivi skupin v bazi. | 12. 12. 2026 |
-| D3 | Mape | **Projekti strank**: v mapi skupine na vrhu `01_Projekti`, npr. `01_Projekti\30_12_7x99\30_0001_<stranka>` – v mapah skupin so samo strankini projekti. **Razvojni projekti**: enak sistem v podmapi `01_Projekti\01_Razvojni projekti\30_12_7x99\R30_0001_<naziv>`. | 12. 12. 2026 |
+| D3 | Mape | **Projekti strank**: v mapi skupine na vrhu `01_Projekti`, npr. `01_Projekti\30_12_7x99\30_0001-<stranka>` – v mapah skupin so samo strankini projekti. **Razvojni projekti**: enak sistem v podmapi `01_Projekti\01_Razvojni projekti\30_12_7x99\R30_0001-<naziv>`. Ločilo med številko in nazivom je vezaj (sprememba 12. 12. 2026, faza 02). | 12. 12. 2026 |
 | D4 | Revizije | Številke od 1 (Inventor Revision Number). | 12. 12. 2026 |
 | D5 | Vault | Se ne uporablja. | SRS 1 |
 | D6 | Stari projekti | Številčenje P300/P7001 se ni uveljavilo – ni ohranjanja. | 12. 12. 2026 |
@@ -17,7 +17,7 @@ Verzija 0.1 (12. 12. 2026). Vsaka odločitev ima oznako; programska koda se skli
 | D9 | Predloge | Model_SVAROX.ipt, Assembly_SVAROX.iam, Drawing_SVAROX.idw. | 12. 12. 2026 |
 | D10 | IPJ | Vsak projekt svoj `.ipj` v `02_CAD`. | 12. 12. 2026 |
 | D11 | Predloge | Brez predloge za pločevino in varjenec. | 12. 12. 2026 |
-| D13 | Ime mape projekta | Številka + naziv: strankin `30_0001_<stranka>`, razvojni `R30_0001_<naziv>`; IPJ ima enako ime. | 12. 12. 2026 |
+| D13 | Ime mape projekta | Številka + **vezaj** + naziv: strankin `30_0001-<stranka>`, razvojni `R30_0001-<naziv>`; IPJ ima enako ime kot mapa (`30_0001-<stranka>.ipj`). Naziv se zapiše po D25. (Prej podčrtaj – spremenjeno v fazi 02.) | 12. 12. 2026 |
 | D14 | Naziv – pravilo | `Description` se ob shranjevanju vedno nastavi na `Description_SLO` (en vnos). Custom polji `Description_SLO` + `Description_ENG`. | 12. 12. 2026 |
 | D15 | Knjižnica = ERP številka | Ob izdaji razvojni kos dobi revizijo 1 in **ERP številko**, ki postane ime datoteke in Part Number; kos se preimenuje in prestavi v knjižnico (`01_Master_modeli`), sestavi razvojnega projekta se preusmerijo nanj. Ena številka za CAD, risbo in zalogo. Razvojna številka ostane v iProperty `Razvojna_stevilka` (npr. `R30_0001-01_01_03`). Strankini projekti kose kličejo iz knjižnice; po projektu se imenujejo samo sestavi (`30_0001-…`). | 12. 12. 2026 |
 | D16 | Oblika ERP številke | Zaporedna številka brez pomena (6 mest, `000001` …), dodeljuje Engineering Manager iz enega števca, dokler ni lastnega ERP. | 12. 12. 2026 |
@@ -29,7 +29,17 @@ Verzija 0.1 (12. 12. 2026). Vsaka odločitev ima oznako; programska koda se skli
 | D22 | Kupljeni in standardni kosi | Vijaki, zatiči, vzmeti in drugi kupljeni kosi dobijo ERP številko iz istega števca (D16) – brez tega ni zaloge v e-računih. | 12. 12. 2026 |
 | D23 | Imena map skupin | `10_5_56x45`, `20_7_62x51`, `30_12_7x99`, `70_30x173`, `80_40x53` (GMG = 40×53 mm HV). | 12. 12. 2026 |
 | D24 | Varnostni popravki | Varnostne popravke odvisnosti izvajamo sproti in čim hitreje. Prevajanje se ustavi, če je katerikoli paket (tudi posredni) ranljiv (NuGet Audit = napaka). Dependabot tedensko preveri pakete in GitHub Actions. | 12. 12. 2026 |
+| D25 | Naziv v imenu mape | ASCII: č→c, š→s, ž→z, ć→c, đ→d, ostali diakritiki odstranjeni; presledki in vezaji → `_`; dovoljeni so samo znaki `A–Z a–z 0–9 _`, vsi ostali (pike, vejice, `\/:*?"<>|` …) se odstranijo; zaporedni `_` se združijo, `_` na začetku in koncu odstranjen; največja dolžina konfigurabilna (`Numbering.FolderTitleMaxLength`, privzeto 40). Velike/male črke ostanejo. Pravi naziv ostane v bazi. Wizard pokaže predogled, ročno skrajšanje je dovoljeno. Npr. »Žična tovarna d.o.o.« → `30_0001-Zicna_tovarna_doo`. | 12. 12. 2026 |
+| D26 | Projektna predloga | Ena predloga v `02_Knjižnica\06_Projektna_predloga` z manifestom `template.json` (Code, Version, mape samo za strankine projekte, IPJ po vrsti projekta, preimenovanja). Hierarhija map ni v kodi. Mape: `01_Projektno vodenje`, `02_CAD`, `03_Podatki\01_Vhodni_podatki`, `03_Podatki\02_Izhodni_podatki`, `04_Izracuni`, `05_Kvaliteta`, `99_Arhiv`; strankin projekt dodatno `06_Porocila\01_Draft`, `02_Released`, `99_Arhiv`. Obrazec `03_Podatki\01_Vhodni_podatki\Opis_projekta.docx` (pripravi uporabnik) se kopira kot `<številka>_Opis_projekta.docx`; program vsebine ne ureja. | 12. 12. 2026 |
+| D27 | IPJ v fazi 02 | Wizard kopira predložni IPJ (`02_CAD\Project_DEV.ipj` oz. `Project_CUS.ipj` – dva zaradi različne globine relativne poti do `01_Master_modeli`) in ga preimenuje v ime projekta; vsebine ne spreminja. Predložna IPJ pripravi uporabnik v Inventorju (Single User, Workspace `.`, Style Library Read-Only, Library relativno na `01_Master_modeli`). Validacija in aktiviranje prek Inventor API v fazi 03. | 12. 12. 2026 |
+| D28 | Stranke | Register strank: nova stranka = Naziv + Država + Kontakt. Strankin projekt: naziv projekta = naziv stranke, ime mape iz naziva (D25). Opis projekta je dokument v vhodnih podatkih (D26), ne polje v bazi. | 12. 12. 2026 |
 | D12 | Runtime | `net10.0-windows` (Inventor 2027 teče na .NET 10). | 12. 12. 2026 (predlog) |
+
+## Zaprta odprta vprašanja
+
+| # | Tema | Rešitev | Datum |
+|---|---|---|---|
+| O-5 | Obstoječi `01_Razvojni projekti\30_12_7x99` (IPJ + 190 CAD) | Uredi ga funkcija »Uvoz z ureditvijo« (faza 02e: suhi tek, ZIP varnostna kopija, izvedba po potrditvi, Audit): vsebina → `30_12_7x99\R30_0001-12_7_SIDEC_2026\`, IPJ → `R30_0001-12_7_SIDEC_2026.ipj`, `01_Projektno Vodenje`→`01_Projektno vodenje`, `01_Vhodni Podatki`→`01_Vhodni_podatki`; manjkajoče mape iz predloge se dodajo, nič se ne briše; imena CAD datotek ostanejo. IPJ ima samo Workspace `.` (preverjeno) – preizkus v Inventorju po ureditvi obvezen. **Ime potrditi** (uporabnik napisal `R30-0001-…`, po D1 `R30_0001`). | 12. 12. 2026 |
 
 ## Predpostavke (veljajo do preklica)
 
@@ -42,7 +52,6 @@ Verzija 0.1 (12. 12. 2026). Vsaka odločitev ima oznako; programska koda se skli
 | # | Tema | Faza | Opomba |
 |---|---|---|---|
 | O-1 | Globina številke kosa (fiksno 3 polja ali spremenljivo) | 02 | odloči se ob sestavljanju prvega projekta; v programu konfigurabilno (`PartNumberMaxLevels`) |
-| O-5 | Umestitev obstoječe vsebine `01_Razvojni projekti\30_12_7x99` (IPJ + 190 CAD datotek) | 02 | ostane razvojni projekt; predlog (ročno): vsebino premakniti v `01_Razvojni projekti\30_12_7x99\R30_0001_<naziv>`, mapa `30_12_7x99` postane mapa skupine |
 | O-6 | Imena map ostalih skupin (40–60) po šifrantu | 02 | ko bo prvi projekt v skupini |
 | O-7 | Installer: Inno Setup ali WiX (licenca) | 00/08 | predlog Inno Setup |
 | O-9 | Format številke projekta v SRS (`30-0001`) vs D1 (`30_0001`) | 00 | velja D1; SRS posodobiti |

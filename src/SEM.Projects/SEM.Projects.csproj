@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Project Manager: register, številčenje projektov, New Project Wizard logika, projektne predloge (faza 02). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>SEM.Projects</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SEM.Core\SEM.Core.csproj" />
+    <ProjectReference Include="..\SEM.Domain\SEM.Domain.csproj" />
+    <ProjectReference Include="..\SEM.Logging\SEM.Logging.csproj" />
+    <ProjectReference Include="..\SEM.Storage\SEM.Storage.csproj" />
+    <ProjectReference Include="..\SEM.Database\SEM.Database.csproj" />
+  </ItemGroup>
+</Project>

@@ -18,6 +18,8 @@
     <ProjectReference Include="..\..\src\SEM.Logging\SEM.Logging.csproj" />
     <ProjectReference Include="..\..\src\SEM.Storage\SEM.Storage.csproj" />
     <ProjectReference Include="..\..\src\SEM.Database\SEM.Database.csproj" />
+    <ProjectReference Include="..\..\src\SEM.Domain\SEM.Domain.csproj" />
+    <ProjectReference Include="..\..\src\SEM.Projects\SEM.Projects.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\SEM.UnitTests\TestFolder.cs" Link="TestFolder.cs" />

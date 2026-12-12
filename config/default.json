@@ -30,7 +30,8 @@
     "PartNumberPattern": "{ProjectNumber}-{Levels:00,_}",
     "PartNumberLevelDigits": 2,
     "PartNumberMaxLevels": null,
-    "ProjectFolderPattern": "{ProjectNumber}_{Title}",
+    "ProjectFolderPattern": "{ProjectNumber}-{Title}",
+    "FolderTitleMaxLength": 40,
     "SequenceScope": "GroupAndType"
   },
   "Revisions": { "FirstRevision": 1, "Format": "Numeric", "NewRevisionNewErpNumber": true },
