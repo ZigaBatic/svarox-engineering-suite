@@ -39,6 +39,9 @@ Navodila za Claude Code v tem repozitoriju.
 dotnet build SVAROX_Engineering_Suite.sln
 dotnet test SVAROX_Engineering_Suite.sln
 dotnet run --project src/SEM.App
+dotnet build SVAROX_Engineering_Suite.Inventor.sln        # Add-In, samo lokalno (zahteva Inventor 2027)
+powershell -ExecutionPolicy Bypass -File tools\Install-InventorAddIn.ps1    # razvojna namestitev (Inventor zaprt)
+powershell -ExecutionPolicy Bypass -File tools\Uninstall-InventorAddIn.ps1
 ```
 CI: `.github/workflows/build.yml` (Windows, build + test + publish) ob vsakem push na `main`.
 

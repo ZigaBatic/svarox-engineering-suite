@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SVAROX Engineering Suite – Inventor 2027 Add-In (D30). Ustvari tools/Install-InventorAddIn.ps1; ročno ne urejaj. -->
+<Addin Type="Standard">
+  <ClassId>{1E2FA583-FE1B-46E4-83DD-BBC7C3CE1CA4}</ClassId>
+  <ClientId>{1E2FA583-FE1B-46E4-83DD-BBC7C3CE1CA4}</ClientId>
+  <DisplayName>SVAROX Engineering Suite</DisplayName>
+  <Description>SVAROX Engineering Suite – povezava Inventorja z Engineering Managerjem.</Description>
+  <Assembly>{ASSEMBLY}</Assembly>
+  <!-- Inventor 2027 = verzija 31. -->
+  <SupportedSoftwareVersionGreaterThan>30..</SupportedSoftwareVersionGreaterThan>
+  <!-- Ločen AssemblyLoadContext: naše knjižnice (SQLite, Dapper) ne trčijo z Inventorjevimi. -->
+  <UseInventorAssemblyContext>0</UseInventorAssemblyContext>
+  <LoadOnStartUp>1</LoadOnStartUp>
+  <UserUnloadable>1</UserUnloadable>
+  <Hidden>0</Hidden>
+</Addin>

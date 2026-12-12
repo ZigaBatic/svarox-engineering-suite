@@ -1,0 +1,120 @@
+using System.Runtime.InteropServices;
+using Inventor;
+using SEM.Logging;
+
+namespace SEM.Inventor.AddIn;
+
+/// <summary>
+/// Zavihek SVAROX (SRS 25). Doda se v ribbon brez dokumenta (ZeroDoc) ter v Part, Assembly in Drawing,
+/// da je dostopen vedno. Ukazi poznejših faz so do takrat skriti (D30).
+/// </summary>
+internal sealed class SvaroxRibbon(global::Inventor.Application inventor, AddInContext context) : IDisposable
+{
+    private const string Module = AddInContext.Module;
+    private const string TabId = "id_TabSvarox";
+    private const string PanelId = "id_PanelSvaroxMain";
+
+    // Imena ribbonov po Inventor API (UserInterfaceManager.Ribbons).
+    private static readonly string[] RibbonNames = ["ZeroDoc", "Part", "Assembly", "Drawing"];
+
+    private readonly List<(ButtonDefinition Button, ButtonDefinitionSink_OnExecuteEventHandler Handler)> _buttons = [];
+    private readonly List<string> _ribbonsWithTab = [];
+
+    public void Create()
+    {
+        var launch = AddButton("Engineering Manager", "id_SvaroxEngineeringManager",
+            "Zažene Engineering Manager (ali ga prikliče, če že teče).", _ => Commands.LaunchApplication(context));
+        var diagnostics = AddButton("Diagnostika", "id_SvaroxDiagnostics",
+            "Diagnostika Add-Ina: Inventor, konfiguracija, baza, aktivni projekt, Application Options.",
+            _ => Commands.ShowDiagnostics(context));
+
+        var ui = inventor.UserInterfaceManager;
+        foreach (var name in RibbonNames)
+        {
+            try
+            {
+                var ribbon = ui.Ribbons[name];
+                var tab = FindTab(ribbon) ?? ribbon.RibbonTabs.Add("SVAROX", TabId, AddInIds.ClientId, "", false, false);
+                var panel = FindPanel(tab) ?? tab.RibbonPanels.Add("Engineering Manager", PanelId, AddInIds.ClientId, "", false);
+                panel.CommandControls.AddButton(launch, true, true, "", false);
+                panel.CommandControls.AddButton(diagnostics, true, true, "", false);
+                _ribbonsWithTab.Add(name);
+            }
+            catch (Exception ex)
+            {
+                context.Logger.Error(Module, "Ribbon", $"Zavihka SVAROX ni bilo mogoče dodati v ribbon »{name}«.", ex);
+            }
+        }
+        context.Logger.Info(Module, "Ribbon", $"Zavihek SVAROX v: {string.Join(", ", _ribbonsWithTab)}.");
+    }
+
+    private ButtonDefinition AddButton(string displayName, string internalName, string description,
+        Action<NameValueMap> execute)
+    {
+        var definitions = inventor.CommandManager.ControlDefinitions;
+        ButtonDefinition button;
+        try
+        {
+            button = (ButtonDefinition)definitions[internalName];
+        }
+        catch (COMException)
+        {
+            button = definitions.AddButtonDefinition(displayName, internalName, CommandTypesEnum.kNonShapeEditCmdType,
+                AddInIds.ClientId, description, description, Type.Missing, Type.Missing,
+                ButtonDisplayEnum.kAlwaysDisplayText);
+        }
+
+        ButtonDefinitionSink_OnExecuteEventHandler handler = ctx =>
+        {
+            try { execute(ctx); }
+            catch (Exception ex)
+            {
+                context.Logger.Error(Module, internalName, "Napaka pri izvedbi ukaza.", ex);
+                System.Windows.Forms.MessageBox.Show($"Napaka: {ex.Message}\n\nPodrobnosti so v logu.", "SVAROX",
+                    System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Error);
+            }
+        };
+        button.OnExecute += handler;
+        _buttons.Add((button, handler));
+        return button;
+    }
+
+    private static RibbonTab? FindTab(Ribbon ribbon)
+    {
+        foreach (RibbonTab tab in ribbon.RibbonTabs)
+            if (tab.InternalName == TabId) return tab;
+        return null;
+    }
+
+    private static RibbonPanel? FindPanel(RibbonTab tab)
+    {
+        foreach (RibbonPanel panel in tab.RibbonPanels)
+            if (panel.InternalName == PanelId) return panel;
+        return null;
+    }
+
+    public void Dispose()
+    {
+        foreach (var (button, handler) in _buttons)
+        {
+            try
+            {
+                button.OnExecute -= handler;
+                button.Delete();
+            }
+            catch (Exception ex) { context.Logger.Warning(Module, "Ribbon", $"Gumb {button.InternalName}: {ex.Message}"); }
+        }
+        _buttons.Clear();
+
+        foreach (var name in _ribbonsWithTab)
+        {
+            try
+            {
+                if (FindTab(inventor.UserInterfaceManager.Ribbons[name]) is { } tab)
+                    tab.Delete();
+            }
+            catch (Exception ex) { context.Logger.Warning(Module, "Ribbon", $"Zavihek v »{name}«: {ex.Message}"); }
+        }
+        _ribbonsWithTab.Clear();
+    }
+}

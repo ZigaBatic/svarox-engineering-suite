@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Inventor 2027 Add-In (SRS 25, D30). Tanek: brez poslovne logike, kliče iste servise kot aplikacija.
+    Prevaja se samo lokalno (rešitev SVAROX_Engineering_Suite.Inventor.sln) – CI nima Inventorja.
+    Pot do Inventorja: MSBuild lastnost InventorBin (privzeto standardna namestitev), interop se ne kopira.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>SEM.Inventor.AddIn</RootNamespace>
+    <AssemblyName>SEM.Inventor.AddIn</AssemblyName>
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- Vtičnik: vse odvisnosti (tudi SQLite native) gredo v izhodno mapo. -->
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <PlatformTarget>x64</PlatformTarget>
+    <InventorBin Condition="'$(InventorBin)' == ''">$(ProgramW6432)\Autodesk\Inventor 2027\Bin</InventorBin>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Autodesk.Inventor.Interop">
+      <HintPath>$(InventorBin)\Autodesk.Inventor.Interop.dll</HintPath>
+      <EmbedInteropTypes>false</EmbedInteropTypes>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SEM.Core\SEM.Core.csproj" />
+    <ProjectReference Include="..\SEM.Logging\SEM.Logging.csproj" />
+    <ProjectReference Include="..\SEM.Database\SEM.Database.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\config\default.json" Link="config\default.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="CheckInventorInterop" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(InventorBin)\Autodesk.Inventor.Interop.dll')"
+           Text="Autodesk.Inventor.Interop.dll ni najden v '$(InventorBin)'. Namesti Inventor 2027 ali podaj /p:InventorBin=..." />
+  </Target>
+</Project>
