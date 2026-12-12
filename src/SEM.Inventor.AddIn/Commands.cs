@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.Loader;
 using System.Text;
+using DocumentTypeEnum = Inventor.DocumentTypeEnum;
 using SEM.Core;
 using SEM.Core.Paths;
 using SEM.Database;
@@ -188,6 +189,81 @@ internal static class Commands
         op.Complete($"{KindName(snapshot.Kind)}, opozoril {r.Warnings}.");
         Dialogs.ShowText("SVAROX – Dokument", r.Text, inv.MainFrameHWND);
     }
+
+    /// <summary>03d: reference sestava ali risbe – izvor datotek, manjkajoče, drevo (samo branje, D30).</summary>
+    public static void ShowReferences(AddInContext context)
+    {
+        var inv = context.Inventor;
+        var doc = inv.ActiveDocument;
+        if (doc is null || doc.DocumentType is not (DocumentTypeEnum.kAssemblyDocumentObject or DocumentTypeEnum.kDrawingDocumentObject
+                or DocumentTypeEnum.kPartDocumentObject or DocumentTypeEnum.kPresentationDocumentObject))
+        {
+            Dialogs.Info("Odpri sestav, risbo ali kos.");
+            return;
+        }
+
+        context.ReloadConfiguration();
+        var probe = DatabaseProbe.Probe(context.DatabaseFile);
+        if (!probe.Ok)
+        {
+            Dialogs.Warning($"Register projektov ni dosegljiv.\n\n{probe.Error}");
+            return;
+        }
+
+        using var op = context.Logger.BeginOperation(Module, "ShowReferences", document: doc.FullFileName);
+        var read = ReferenceReader.Read(doc);
+        var projects = context.ProjectService();
+        var inspector = new CadDocumentInspector(context.Paths, projects, []);
+        var analyzer = new ReferenceAnalyzer(inspector, projects, inv.FileOptions.ContentCenterPath);
+        var report = analyzer.Analyze(read.Files, ActiveIpj(inv));
+
+        var r = new Report();
+        r.Raw($"{doc.DisplayName}   {DateTime.Now:dd. MM. yyyy HH:mm}");
+        r.Raw($"Datoteka: {(string.IsNullOrEmpty(doc.FullFileName) ? "ni shranjen" : doc.FullFileName)}");
+
+        r.Section($"Povzetek – {report.Entries.Count} referenciranih datotek");
+        foreach (var origin in Enum.GetValues<ReferenceOrigin>())
+            r.Info(OriginName(origin), report.Count(origin).ToString());
+
+        r.Section("Preverjanje");
+        foreach (var c in report.Checks) Add(r, c);
+
+        foreach (var group in report.Entries.GroupBy(e => e.Origin))
+        {
+            r.Section($"{OriginName(group.Key)} ({group.Count()})");
+            foreach (var e in group)
+            {
+                var count = e.File.Occurrences > 0 ? $"{e.File.Occurrences,3}× " : "     ";
+                var pn = e.File.PartNumber is { Length: > 0 } p && !string.Equals(p, Path.GetFileNameWithoutExtension(e.File.FullFileName), StringComparison.OrdinalIgnoreCase)
+                    ? $"   (Part Number: {p})" : "";
+                r.Raw($"{count}{e.File.FullFileName}{pn}");
+            }
+        }
+
+        if (read.Tree.Length > 0)
+        {
+            r.Section("Drevo sestava");
+            r.Raw(read.Tree.TrimEnd());
+            if (read.TreeTruncated) r.Raw("… (drevo skrajšano)");
+        }
+
+        r.Raw("");
+        r.Raw($"Napak: {r.Errors}, opozoril: {r.Warnings}. Samo branje – dokumenti niso bili spremenjeni.");
+        op.Complete($"Datotek {report.Entries.Count}, manjka {report.Count(ReferenceOrigin.Missing)}, drugje {report.Count(ReferenceOrigin.Other)}.");
+        Dialogs.ShowText("SVAROX – Reference", r.Text, inv.MainFrameHWND);
+    }
+
+    private static string OriginName(ReferenceOrigin origin) => origin switch
+    {
+        ReferenceOrigin.ActiveProject => "Aktivni projekt",
+        ReferenceOrigin.OtherProject => "Drug projekt",
+        ReferenceOrigin.Library => "Knjižnica (01_Master_modeli)",
+        ReferenceOrigin.ContentCenter => "Content Center",
+        ReferenceOrigin.Templates => "Predloge (02_Templates)",
+        ReferenceOrigin.Other => "Drugje",
+        ReferenceOrigin.Missing => "MANJKA",
+        _ => origin.ToString(),
+    };
 
     private static void Add(Report r, SEM.Core.Diagnostics.DiagnosticItem c)
     {

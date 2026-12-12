@@ -30,6 +30,9 @@ internal sealed class SvaroxRibbon(global::Inventor.Application inventor, AddInC
         var document = AddButton("Dokument", "id_SvaroxDocument",
             "Pregled aktivnega dokumenta: lokacija (projekt/knjižnica), Model States, material, iProperties. Samo branje.",
             Icons.Create(Icons.Document, Icons.Blue), _ => Commands.ShowDocument(context));
+        var references = AddButton("Reference", "id_SvaroxReferences",
+            "Reference sestava ali risbe: izvor datotek (projekt, knjižnica, Content Center, drugje), manjkajoče, drevo. Samo branje.",
+            Icons.Create(Icons.Link, Icons.Purple), _ => Commands.ShowReferences(context));
         var diagnostics = AddButton("Diagnostika", "id_SvaroxDiagnostics",
             "Diagnostika Add-Ina: Inventor, konfiguracija, baza, aktivni projekt, Application Options.",
             Icons.Create(Icons.Diagnostics, Icons.Green), _ => Commands.ShowDiagnostics(context));
@@ -45,6 +48,7 @@ internal sealed class SvaroxRibbon(global::Inventor.Application inventor, AddInC
                 panel.CommandControls.AddButton(launch, true, true, "", false);
                 panel.CommandControls.AddButton(open, true, true, "", false);
                 panel.CommandControls.AddButton(document, true, true, "", false);
+                panel.CommandControls.AddButton(references, true, true, "", false);
                 panel.CommandControls.AddButton(diagnostics, true, true, "", false);
                 _ribbonsWithTab.Add(name);
             }

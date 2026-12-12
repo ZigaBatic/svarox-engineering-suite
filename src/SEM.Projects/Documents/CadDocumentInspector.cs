@@ -45,6 +45,9 @@ public sealed class CadDocumentInspector(PathResolver paths, ProjectOpenService 
 {
     public const string RequiredCustomKey = "CadProperties.RequiredCustom";
 
+    // Register se prebere enkrat na pregled (sestav ima lahko več sto datotek).
+    private List<(ProjectListRow Project, string? Folder)>? _projectFolders;
+
     public CadDocumentAnalysis Analyze(CadDocumentSnapshot doc, string? activeIpj)
     {
         var checks = new List<DiagnosticItem>();
@@ -107,8 +110,10 @@ public sealed class CadDocumentInspector(PathResolver paths, ProjectOpenService 
         if (Under(file, TryResolve("MasterModelsRoot"))) return (CadLocation.Library, null);
         if (Under(file, TryResolve("InventorTemplatesRoot"))) return (CadLocation.Templates, null);
 
-        var project = projects.Projects(includeClosed: true)
+        _projectFolders ??= projects.Projects(includeClosed: true)
             .Select(p => (Project: p, Folder: projects.ProjectFolder(p)))
+            .ToList();
+        var project = _projectFolders
             .Where(x => Under(file, x.Folder))
             .OrderByDescending(x => x.Folder!.Length)
             .Select(x => x.Project)
@@ -130,7 +135,7 @@ public sealed class CadDocumentInspector(PathResolver paths, ProjectOpenService 
         catch (PathResolutionException) { return null; }
     }
 
-    private static bool Under(string file, string? folder)
+    internal static bool Under(string file, string? folder)
     {
         if (string.IsNullOrEmpty(folder)) return false;
         var root = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
