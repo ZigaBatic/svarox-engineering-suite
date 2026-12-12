@@ -23,10 +23,10 @@ internal sealed class SvaroxRibbon(global::Inventor.Application inventor, AddInC
     public void Create()
     {
         var launch = AddButton("Engineering Manager", "id_SvaroxEngineeringManager",
-            "Zažene Engineering Manager (ali ga prikliče, če že teče).", _ => Commands.LaunchApplication(context));
+            "Zažene Engineering Manager (ali ga prikliče, če že teče).", Icons.Create(Icons.Launch, Icons.Blue), _ => Commands.LaunchApplication(context));
         var diagnostics = AddButton("Diagnostika", "id_SvaroxDiagnostics",
             "Diagnostika Add-Ina: Inventor, konfiguracija, baza, aktivni projekt, Application Options.",
-            _ => Commands.ShowDiagnostics(context));
+            Icons.Create(Icons.Diagnostics, Icons.Green), _ => Commands.ShowDiagnostics(context));
 
         var ui = inventor.UserInterfaceManager;
         foreach (var name in RibbonNames)
@@ -49,7 +49,7 @@ internal sealed class SvaroxRibbon(global::Inventor.Application inventor, AddInC
     }
 
     private ButtonDefinition AddButton(string displayName, string internalName, string description,
-        Action<NameValueMap> execute)
+        (object Small, object Large) icons, Action<NameValueMap> execute)
     {
         var definitions = inventor.CommandManager.ControlDefinitions;
         ButtonDefinition button;
@@ -60,7 +60,7 @@ internal sealed class SvaroxRibbon(global::Inventor.Application inventor, AddInC
         catch (COMException)
         {
             button = definitions.AddButtonDefinition(displayName, internalName, CommandTypesEnum.kNonShapeEditCmdType,
-                AddInIds.ClientId, description, description, Type.Missing, Type.Missing,
+                AddInIds.ClientId, description, description, icons.Small, icons.Large,
                 ButtonDisplayEnum.kAlwaysDisplayText);
         }
 
