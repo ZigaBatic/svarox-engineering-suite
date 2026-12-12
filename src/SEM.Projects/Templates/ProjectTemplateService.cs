@@ -119,26 +119,8 @@ public sealed class ProjectTemplateService(PathResolver paths, ProjectTemplateRe
         foreach (var group in template.Manifest.Ipj.GroupBy(p => p.Value.Replace('\\', '/'), StringComparer.OrdinalIgnoreCase))
         {
             var rel = group.Key;
-            var check = $"IPJ {Path.GetFileName(rel)}";
-            IReadOnlyList<IpjPath> ipjPaths;
-            try { ipjPaths = IpjInspector.ReadPaths(Path.Combine(template.Root, PathResolver.ToNative(rel))); }
-            catch (Exception ex) when (ex is InvalidDataException or IOException)
-            {
-                result.Add(new(DiagnosticSeverity.Error, check, ex.Message));
-                continue;
-            }
-
-            foreach (var p in ipjPaths.Where(p => Path.IsPathRooted(PathResolver.ToNative(p.Path))))
-                result.Add(new(DiagnosticSeverity.Error, check, $"Absolutna pot v IPJ ({p.PathType} »{p.Name}«: {p.Path}) – v projektih so dovoljene samo relativne poti."));
-
-            var workspace = ipjPaths.FirstOrDefault(p => p.PathType.Equals("Workspace", StringComparison.OrdinalIgnoreCase));
-            result.Add(workspace?.Path == "."
-                ? new(DiagnosticSeverity.Ok, check, $"Workspace = '.' (za: {string.Join(", ", group.Select(p => p.Key))})")
-                : new(DiagnosticSeverity.Warning, check, $"Workspace naj bo '.' (je »{workspace?.Path ?? "ni določen"}«)."));
-
-            foreach (var lib in ipjPaths.Where(p => p.PathType.Equals("Library", StringComparison.OrdinalIgnoreCase)))
-                result.Add(new(DiagnosticSeverity.Warning, check,
-                    $"IPJ vsebuje knjižnico »{lib.Name}« ({lib.Path}). Knjižnice se nastavljajo v Inventorju (Application Options), ne v projektu (D27)."));
+            result.AddRange(IpjInspector.Check(Path.Combine(template.Root, PathResolver.ToNative(rel)),
+                $"IPJ {Path.GetFileName(rel)}", $"za: {string.Join(", ", group.Select(p => p.Key))}"));
         }
         return result;
     }

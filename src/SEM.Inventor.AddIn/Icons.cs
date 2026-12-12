@@ -12,18 +12,30 @@ namespace SEM.Inventor.AddIn;
 /// </summary>
 internal static class Icons
 {
-    public const char Launch = '';      // OpenInNewWindow
-    public const char Diagnostics = ''; // Diagnostic
+    public const char Diagnostics = '\uE9D9'; // Diagnostic
+    public const char OpenFolder = '\uE838';  // FolderOpen
 
-    public static readonly Color Blue = Color.FromArgb(0, 99, 177);
     public static readonly Color Green = Color.FromArgb(16, 124, 16);
+    public static readonly Color Gold = Color.FromArgb(201, 164, 93); // #C9A45D iz logotipa
 
     private static readonly string FontFamilyName = PickFont();
 
-    public static (object Small, object Large) Create(char glyph, Color background) =>
-        (ToPicture(Render(glyph, background, 16)), ToPicture(Render(glyph, background, 32)));
+    public static (object Small, object Large) Create(char glyph, Color background, Color? foreground = null) =>
+        (ToPicture(Render(glyph, background, foreground ?? Color.White, 16)), ToPicture(Render(glyph, background, foreground ?? Color.White, 32)));
 
-    private static Bitmap Render(char glyph, Color background, int size)
+    /// <summary>Znak SVAROX DEFENCE (assets/Branding) – vgrajeni PNG 16 in 32 px.</summary>
+    public static (object Small, object Large) Logo() =>
+        (ToPicture(FromResource("svarox_16.png")), ToPicture(FromResource("svarox_32.png")));
+
+    private static Bitmap FromResource(string name)
+    {
+        using var stream = typeof(Icons).Assembly.GetManifestResourceStream("Resources/" + name)
+            ?? throw new InvalidOperationException($"Vir {name} manjka v Add-Inu.");
+        using var image = Image.FromStream(stream);
+        return new Bitmap(image); // kopija, neodvisna od toka
+    }
+
+    private static Bitmap Render(char glyph, Color background, Color foreground, int size)
     {
         var bmp = new Bitmap(size, size, System.Drawing.Imaging.PixelFormat.Format24bppRgb);
         using var g = Graphics.FromImage(bmp);
@@ -32,7 +44,8 @@ internal static class Icons
         g.Clear(background);
         using var font = new Font(FontFamilyName, size * 0.62f, GraphicsUnit.Pixel);
         using var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-        g.DrawString(glyph.ToString(), font, Brushes.White, new RectangleF(0, 0, size, size + 1), format);
+        using var brush = new SolidBrush(foreground);
+        g.DrawString(glyph.ToString(), font, brush, new RectangleF(0, 0, size, size + 1), format);
         return bmp;
     }
 

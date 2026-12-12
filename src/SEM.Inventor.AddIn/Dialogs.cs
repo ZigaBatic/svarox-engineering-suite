@@ -9,6 +9,14 @@ internal static class Dialogs
     public static void Warning(string text) =>
         MessageBox.Show(text, "SVAROX", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 
+    public static void Info(string text) =>
+        MessageBox.Show(text, "SVAROX", MessageBoxButtons.OK, MessageBoxIcon.Information);
+
+    public static bool Confirm(string text) =>
+        MessageBox.Show(text, "SVAROX", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+
+    public static IWin32Window OwnerOf(int hwnd) => new Owner(new IntPtr(hwnd));
+
     /// <summary>Besedilo samo za branje z gumbom »Kopiraj« (za pošiljanje poročila).</summary>
     public static void ShowText(string title, string text, int ownerHwnd)
     {

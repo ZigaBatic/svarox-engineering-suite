@@ -23,7 +23,10 @@ internal sealed class SvaroxRibbon(global::Inventor.Application inventor, AddInC
     public void Create()
     {
         var launch = AddButton("Engineering Manager", "id_SvaroxEngineeringManager",
-            "Zažene Engineering Manager (ali ga prikliče, če že teče).", Icons.Create(Icons.Launch, Icons.Blue), _ => Commands.LaunchApplication(context));
+            "Zažene Engineering Manager (ali ga prikliče, če že teče).", Icons.Logo(), _ => Commands.LaunchApplication(context));
+        var open = AddButton("Odpri projekt", "id_SvaroxOpenProject",
+            "Izberi projekt iz registra in ga aktiviraj v Inventorju (IPJ). Zahteva zaprte dokumente.",
+            Icons.Create(Icons.OpenFolder, Icons.Gold, System.Drawing.Color.Black), _ => Commands.OpenProject(context));
         var diagnostics = AddButton("Diagnostika", "id_SvaroxDiagnostics",
             "Diagnostika Add-Ina: Inventor, konfiguracija, baza, aktivni projekt, Application Options.",
             Icons.Create(Icons.Diagnostics, Icons.Green), _ => Commands.ShowDiagnostics(context));
@@ -37,6 +40,7 @@ internal sealed class SvaroxRibbon(global::Inventor.Application inventor, AddInC
                 var tab = FindTab(ribbon) ?? ribbon.RibbonTabs.Add("SVAROX", TabId, AddInIds.ClientId, "", false, false);
                 var panel = FindPanel(tab) ?? tab.RibbonPanels.Add("Engineering Manager", PanelId, AddInIds.ClientId, "", false);
                 panel.CommandControls.AddButton(launch, true, true, "", false);
+                panel.CommandControls.AddButton(open, true, true, "", false);
                 panel.CommandControls.AddButton(diagnostics, true, true, "", false);
                 _ribbonsWithTab.Add(name);
             }

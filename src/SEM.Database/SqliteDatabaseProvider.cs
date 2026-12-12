@@ -22,13 +22,15 @@ public interface IDatabaseProvider
 /// </summary>
 public sealed class SqliteDatabaseProvider : IDatabaseProvider
 {
-    public SqliteDatabaseProvider(string databaseFile)
+    /// <param name="readOnly">Samo branje (Add-In, D30): datoteke ne ustvari in vanjo ne piše.</param>
+    public SqliteDatabaseProvider(string databaseFile, bool readOnly = false)
     {
         DatabaseFile = Path.GetFullPath(databaseFile);
+        ReadOnly = readOnly;
         ConnectionString = new SqliteConnectionStringBuilder
         {
             DataSource = DatabaseFile,
-            Mode = SqliteOpenMode.ReadWriteCreate,
+            Mode = readOnly ? SqliteOpenMode.ReadOnly : SqliteOpenMode.ReadWriteCreate,
             ForeignKeys = true,
             Pooling = true,
         }.ToString();
@@ -37,6 +39,7 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider
     public string ProviderName => "Sqlite";
     public string DatabaseFile { get; }
     public string ConnectionString { get; }
+    public bool ReadOnly { get; }
 
     public string Describe() => DatabaseFile;
 
@@ -44,7 +47,8 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider
 
     private SqliteConnection OpenSqlite()
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(DatabaseFile)!);
+        if (!ReadOnly)
+            Directory.CreateDirectory(Path.GetDirectoryName(DatabaseFile)!);
         var connection = new SqliteConnection(ConnectionString);
         connection.Open();
         using var cmd = connection.CreateCommand();

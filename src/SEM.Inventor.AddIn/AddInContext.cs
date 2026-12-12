@@ -3,7 +3,9 @@ using System.Text.Json;
 using SEM.Core;
 using SEM.Core.Configuration;
 using SEM.Core.Paths;
+using SEM.Database;
 using SEM.Logging;
+using SEM.Projects;
 
 namespace SEM.Inventor.AddIn;
 
@@ -71,6 +73,27 @@ internal sealed class AddInContext
 
     public string DatabaseFile => PathResolver.ToNative(Paths.Expand(
         Configuration.GetString("DatabaseLocation") ?? throw new ConfigurationException("Ključ DatabaseLocation manjka.")));
+
+    /// <summary>Register projektov samo za branje (D30: Add-In baze ne spreminja).</summary>
+    public ProjectOpenService ProjectService() => new(Paths, new SqliteDatabaseProvider(DatabaseFile, readOnly: true));
+
+    /// <summary>
+    /// Zapis v Audit (samo dodajanje). Edino pisanje Add-Ina v bazo; shema mora biti preverjena (DatabaseProbe),
+    /// Add-In ne migrira. Napaka zapisa ne ustavi Inventorja – gre v log.
+    /// </summary>
+    public void Audit(AuditEvent auditEvent)
+    {
+        try
+        {
+            var db = new SqliteDatabaseProvider(DatabaseFile);
+            var userId = new UserRegistry(db).EnsureUser(User);
+            new SqliteAuditTrail(db, () => userId, Logger).Record(auditEvent);
+        }
+        catch (Exception ex)
+        {
+            Logger.Error(Module, "Audit", $"Audit {auditEvent.Operation} ni zapisan.", ex);
+        }
+    }
 
     /// <summary>
     /// Pot do Engineering Managerja: 1) <c>addin.settings.json</c> (razvojna namestitev),

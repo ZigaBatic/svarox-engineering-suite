@@ -48,6 +48,93 @@ internal static class Commands
         context.Logger.Info(Module, "LaunchApplication", $"Zagnan {exe}.");
     }
 
+    /// <summary>
+    /// 03b: izbira projekta iz registra → preverjanje IPJ (D27) → dodajanje na seznam projektov (DesignProjects.AddExisting,
+    /// enako kot Browse) → aktivacija (DesignProject.Activate). Privzeti projekt Inventorja se ne spremeni.
+    /// Dokumentov Add-In nikoli ne zapira (SRS 14).
+    /// </summary>
+    public static void OpenProject(AddInContext context)
+    {
+        context.ReloadConfiguration();
+        var probe = DatabaseProbe.Probe(context.DatabaseFile);
+        if (!probe.Ok)
+        {
+            Dialogs.Warning($"Register projektov ni dosegljiv.\n\n{probe.Error}");
+            return;
+        }
+
+        var inv = context.Inventor;
+        var service = context.ProjectService();
+        var activeIpj = ActiveIpj(inv);
+        var active = service.FindByIpj(activeIpj);
+
+        ProjectListRow? selected;
+        using (var form = new ProjectPickerForm(service.Projects, active?.ProjectID))
+        {
+            if (form.ShowDialog(Dialogs.OwnerOf(inv.MainFrameHWND)) != System.Windows.Forms.DialogResult.OK) return;
+            selected = form.Selected;
+        }
+        if (selected is null) return;
+
+        var plan = service.Prepare(selected.ProjectID);
+        if (plan is null)
+        {
+            Dialogs.Warning($"Projekt {selected.ProjectNumber} ni več v registru.");
+            return;
+        }
+        var name = $"{plan.Project.ProjectNumber} – {plan.Project.Title}";
+        if (!plan.CanOpen)
+        {
+            context.Logger.Warning(Module, "OpenProject", $"{name}: {string.Join(" | ", plan.Errors.Select(e => e.Detail))}");
+            Dialogs.Warning($"Projekta {name} ni mogoče odpreti:\n\n• " + string.Join("\n• ", plan.Errors.Select(e => e.Detail)));
+            return;
+        }
+        var warnings = plan.Warnings.ToList();
+        if (warnings.Count > 0 && !Dialogs.Confirm(
+                $"IPJ projekta {name} ima opozorila:\n\n• " + string.Join("\n• ", warnings.Select(w => w.Detail)) + "\n\nVseeno aktiviram?"))
+            return;
+
+        if (active?.ProjectID == plan.Project.ProjectID || (activeIpj is not null && SamePath(activeIpj, plan.IpjFile!)))
+        {
+            Dialogs.Info($"Projekt {name} je že aktiven.");
+            return;
+        }
+
+        var open = inv.Documents.Count;
+        if (open > 0)
+        {
+            context.Logger.Info(Module, "OpenProject", $"{name}: ustavljeno – odprtih dokumentov {open}.");
+            Dialogs.Warning($"V Inventorju je odprtih dokumentov: {open}.\n\nZapri vse dokumente in ponovno izberi »Odpri projekt«.\n(Add-In dokumentov ne zapira sam.)");
+            return;
+        }
+
+        using var op = context.Logger.BeginOperation(Module, "OpenProject", project: plan.Project.ProjectNumber);
+        var designProject = inv.DesignProjectManager.DesignProjects.AddExisting(plan.IpjFile!);
+        designProject.Activate(false); // SetAsDefaultProject = false (dogovor 03b)
+        var now = ActiveIpj(inv);
+        if (now is null || !SamePath(now, plan.IpjFile!))
+        {
+            op.Fail($"Aktivni IPJ po aktivaciji: {now ?? "–"}");
+            Dialogs.Warning($"Aktivacija ni uspela. Aktivni projekt: {now ?? "–"}");
+            return;
+        }
+        op.Complete($"Aktiviran {plan.IpjFile} (prej {activeIpj ?? "–"}).");
+        context.Audit(new AuditEvent(Module, "PROJECT_ACTIVATE", "OK")
+        {
+            EntityType = "Project",
+            EntityId = plan.Project.ProjectID,
+            ProjectId = plan.Project.ProjectID,
+            Details = new { plan.Project.ProjectNumber, Ipj = plan.IpjFile, Previous = activeIpj, SetAsDefault = false },
+        });
+        Dialogs.Info($"Projekt {name} je aktiven.\n\n{plan.IpjFile}");
+    }
+
+    private static string? ActiveIpj(global::Inventor.Application inv)
+    {
+        try { return inv.DesignProjectManager.ActiveDesignProject?.FullFileName; }
+        catch (COMException) { return null; }
+    }
+
     public static void ShowDiagnostics(AddInContext context)
     {
         using var op = context.Logger.BeginOperation(Module, "Diagnostics");
@@ -124,6 +211,9 @@ internal static class Commands
         {
             var project = inv.DesignProjectManager.ActiveDesignProject;
             r.Info("Aktivni IPJ", $"{project.Name} – {project.FullFileName}");
+            var registered = context.ProjectService().FindByIpj(project.FullFileName);
+            if (registered is not null) r.Ok("Projekt v registru", $"{registered.ProjectNumber} – {registered.Title} ({registered.StatusName})");
+            else r.Warn("Projekt v registru", "aktivni IPJ ne pripada nobenemu projektu v registru");
         }
         catch (Exception ex) { r.Warn("Aktivni IPJ", ex.Message); }
         r.Info("Odprtih dokumentov", inv.Documents.Count.ToString());
