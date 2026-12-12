@@ -15,7 +15,7 @@ public class ProjectTemplateTests
     private static readonly NumberingRules Rules = new("{TypePrefix}{GroupCode}_{Seq:0000}",
         new Dictionary<ProjectKind, string> { [ProjectKind.Customer] = "", [ProjectKind.Development] = "R" }, "{ProjectNumber}-{Title}");
 
-    private const string Manifest = """
+    internal const string Manifest = """
         {
           // komentar je dovoljen
           "Code": "SVAROX_PROJEKT",
@@ -28,7 +28,7 @@ public class ProjectTemplateTests
         """;
 
     /// <summary>IPJ v obliki, kot ga zapiše Inventor (UTF-16, schemarevid 14).</summary>
-    private static string Ipj(params (string Type, string Name, string Path)[] paths)
+    internal static string Ipj(params (string Type, string Name, string Path)[] paths)
     {
         var sb = new StringBuilder("<?xml version=\"1.0\" encoding=\"utf-16\" standalone=\"no\" ?>\n<InventorProject schemarevid=\"14\">\n  <ProjectPaths>\n");
         foreach (var (type, name, path) in paths)
@@ -36,12 +36,12 @@ public class ProjectTemplateTests
         return sb.Append("  </ProjectPaths>\n</InventorProject>\n").ToString();
     }
 
-    private static void WriteIpj(TestFolder t, string name, string content) =>
+    internal static void WriteIpj(TestFolder t, string name, string content) =>
         File.WriteAllText(t.Combine("02_Knjižnica", "06_Projektna_predloga", "02_CAD", name), content, Encoding.Unicode);
 
-    private static string TemplateDir(TestFolder t, params string[] parts) => t.Combine(["02_Knjižnica", "06_Projektna_predloga", .. parts]);
+    internal static string TemplateDir(TestFolder t, params string[] parts) => t.Combine(["02_Knjižnica", "06_Projektna_predloga", .. parts]);
 
-    private static void CreateTemplate(TestFolder t, string? manifest = Manifest)
+    internal static void CreateTemplate(TestFolder t, string? manifest = Manifest)
     {
         t.CreateSvaroxStructure();
         foreach (var d in new[] { "01_Projektno_vodenje", "02_CAD", "03_Podatki/01_Vhodni_podatki", "03_Podatki/02_Izhodni_podatki",
@@ -55,14 +55,14 @@ public class ProjectTemplateTests
         WriteIpj(t, "Project.ipj", Ipj(("Workspace", "Workspace", ".")));
     }
 
-    private static PathResolver Paths(TestFolder t)
+    internal static PathResolver Paths(TestFolder t)
     {
         var defaults = ConfigurationLoader.ReadObject(Path.Combine(AppContext.BaseDirectory, "config", "default.json"))!;
         var keys = new Dictionary<string, string?>(new SemConfiguration(defaults, []).TopLevelStrings()) { [PathResolver.StorageRootKey] = t.Path };
         return new PathResolver(keys);
     }
 
-    private static SqliteDatabaseProvider NewDb(TestFolder t)
+    internal static SqliteDatabaseProvider NewDb(TestFolder t)
     {
         var db = new SqliteDatabaseProvider(t.Combine("Database", "sem.db"));
         new MigrationRunner(db, new EmbeddedMigrationSource(), t.Combine("Database", "Backup")).Migrate("test");

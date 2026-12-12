@@ -73,6 +73,144 @@
             </ScrollViewer>
         </DataTemplate>
 
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+
+        <!-- Nov projekt (faza 02c) -->
+        <DataTemplate DataType="{x:Type vm:NewProjectViewModel}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel MaxWidth="900" HorizontalAlignment="Left">
+                    <TextBlock Text="Nov projekt" Style="{StaticResource PageTitle}" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="190" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Text="Vrsta projekta" VerticalAlignment="Center" Margin="0,4" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,4">
+                            <RadioButton Content="Razvojni (R)" IsChecked="{Binding IsDevelopment}" Margin="0,0,24,0" GroupName="Kind" />
+                            <RadioButton Content="Strankin" IsChecked="{Binding IsCustomer}" GroupName="Kind" />
+                        </StackPanel>
+
+                        <TextBlock Grid.Row="1" Text="Projektna skupina" VerticalAlignment="Center" Margin="0,4" />
+                        <ComboBox Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Groups}" SelectedItem="{Binding SelectedGroup}"
+                                  DisplayMemberPath="Display" Margin="0,4" />
+
+                        <!-- Razvojni: naziv -->
+                        <TextBlock Grid.Row="2" Text="Naziv projekta" VerticalAlignment="Center" Margin="0,4"
+                                   Visibility="{Binding IsDevelopment, Converter={StaticResource BoolToVis}}" />
+                        <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding ProjectTitle, UpdateSourceTrigger=PropertyChanged}" Margin="0,4"
+                                 Visibility="{Binding IsDevelopment, Converter={StaticResource BoolToVis}}" />
+
+                        <!-- Strankin: stranka -->
+                        <TextBlock Grid.Row="3" Text="Stranka" Margin="0,8,0,4"
+                                   Visibility="{Binding IsCustomer, Converter={StaticResource BoolToVis}}" />
+                        <StackPanel Grid.Row="3" Grid.Column="1" Margin="0,4"
+                                    Visibility="{Binding IsCustomer, Converter={StaticResource BoolToVis}}">
+                            <CheckBox Content="Nova stranka" IsChecked="{Binding IsNewCustomer}" Margin="0,0,0,6" />
+                            <ComboBox ItemsSource="{Binding Customers}" SelectedItem="{Binding SelectedCustomer}" DisplayMemberPath="Display">
+                                <ComboBox.Style>
+                                    <Style TargetType="ComboBox">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsNewCustomer}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ComboBox.Style>
+                            </ComboBox>
+                            <Grid Visibility="{Binding IsNewCustomer, Converter={StaticResource BoolToVis}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="90" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="Naziv" VerticalAlignment="Center" />
+                                <TextBox Grid.Column="1" Text="{Binding NewCustomerName, UpdateSourceTrigger=PropertyChanged}" Margin="0,2" />
+                                <TextBlock Grid.Row="1" Text="Država" VerticalAlignment="Center" />
+                                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding NewCustomerCountry, UpdateSourceTrigger=PropertyChanged}" Margin="0,2" />
+                                <TextBlock Grid.Row="2" Text="Kontakt" VerticalAlignment="Center" />
+                                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding NewCustomerContact, UpdateSourceTrigger=PropertyChanged}" Margin="0,2" />
+                            </Grid>
+                        </StackPanel>
+
+                        <TextBlock Grid.Row="4" Text="Naziv v imenu mape" VerticalAlignment="Top" Margin="0,8,0,4" />
+                        <StackPanel Grid.Row="4" Grid.Column="1" Margin="0,4">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Samodejno" Command="{Binding ClearFolderTitleCommand}" Margin="8,0,0,0" />
+                                <TextBox Text="{Binding FolderTitle, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center" />
+                            </DockPanel>
+                            <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                       Text="{Binding AutoFolderTitle, StringFormat='Prazno = samodejno iz naziva: {0}   (dovoljeni A–Z a–z 0–9 _)'}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="Predogled" Style="{StaticResource SectionTitle}" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="190" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Številka" Foreground="{StaticResource MutedBrush}" />
+                        <TextBox Grid.Column="1" Text="{Binding PreviewNumber, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" />
+                        <TextBlock Grid.Row="1" Text="Ime mape" Foreground="{StaticResource MutedBrush}" />
+                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding PreviewFolder, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" FontWeight="SemiBold" />
+                        <TextBlock Grid.Row="2" Text="Pot" Foreground="{StaticResource MutedBrush}" />
+                        <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding PreviewPath, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="3" Text="IPJ" Foreground="{StaticResource MutedBrush}" />
+                        <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding PreviewIpj, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="4" Text="Projektna predloga" Foreground="{StaticResource MutedBrush}" />
+                        <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding PreviewTemplate, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Messages}" Margin="0,8,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Margin="0,2">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="#B45309" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsError}" Value="True">
+                                                    <Setter Property="Foreground" Value="#B91C1C" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <Button Content="Ustvari projekt" Command="{Binding CreateCommand}" FontWeight="SemiBold" />
+                        <Button Content="Odpri mapo projekta" Command="{Binding OpenCreatedFolderCommand}" />
+                    </StackPanel>
+                    <TextBox Text="{Binding Result, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" Margin="0,12,0,0"
+                             MinHeight="70" FontFamily="Consolas" />
+                    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0"
+                               Text="Predloga se kopira v začasno mapo (.tmp), ki se po uspešnem kopiranju preimenuje. Obstoječe mape se ne prepisujejo in ne brišejo." />
+                </StackPanel>
+            </ScrollViewer>
+        </DataTemplate>
+
         <!-- Diagnostika -->
         <DataTemplate DataType="{x:Type vm:DiagnosticsViewModel}">
             <DockPanel>

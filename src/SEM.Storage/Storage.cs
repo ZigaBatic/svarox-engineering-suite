@@ -14,6 +14,16 @@ public interface IStorageProvider
     Task<string> ComputeSha256Async(string path, CancellationToken cancellationToken = default);
     /// <summary>Preveri pravico pisanja z ustvarjanjem in brisanjem začasne datoteke.</summary>
     Result CheckWritable(string directory);
+    /// <summary>Vsebina mape (imena map in datotek, brez poti).</summary>
+    IReadOnlyList<string> ListEntries(string directory);
+    /// <summary>Ustvari mapo (in manjkajoče nadrejene). Obstoječa mapa ni napaka.</summary>
+    void CreateDirectory(string path);
+    /// <summary>Kopira datoteko; cilj ne sme obstajati (nikoli ne prepiše).</summary>
+    void CopyFile(string source, string target);
+    /// <summary>Preimenuje/premakne mapo na istem nosilcu; cilj ne sme obstajati.</summary>
+    void MoveDirectory(string source, string target);
+    /// <summary>Izbriše mapo z vsebino. Klicatelj sme brisati samo mapo, ki jo je sam ustvaril (npr. začasno .tmp).</summary>
+    void DeleteDirectory(string path);
 }
 
 public sealed class LocalFileStorage : IStorageProvider
@@ -42,6 +52,34 @@ public sealed class LocalFileStorage : IStorageProvider
             return Result.Failure("STORAGE_NOT_WRITABLE", $"V mapo ni mogoče pisati: {directory} ({ex.Message})");
         }
     }
+
+    public IReadOnlyList<string> ListEntries(string directory) =>
+        Directory.EnumerateFileSystemEntries(directory).Select(e => Path.GetFileName(e)).ToList();
+
+    public void CreateDirectory(string path) => Directory.CreateDirectory(path);
+
+    public void CopyFile(string source, string target) => File.Copy(source, target, overwrite: false);
+
+    public void MoveDirectory(string source, string target)
+    {
+        if (Directory.Exists(target) || File.Exists(target))
+            throw new IOException($"Cilj že obstaja: {target}");
+        // Dropbox/antivirus lahko novo mapo za trenutek zaklene – nekaj kratkih ponovitev.
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                Directory.Move(source, target);
+                return;
+            }
+            catch (Exception ex) when (attempt < 5 && ex is IOException or UnauthorizedAccessException && !Directory.Exists(target))
+            {
+                Thread.Sleep(200 * attempt);
+            }
+        }
+    }
+
+    public void DeleteDirectory(string path) => Directory.Delete(path, recursive: true);
 }
 
 public enum RelinkIssueKind { Missing, ChecksumMismatch, UnresolvableRoot }

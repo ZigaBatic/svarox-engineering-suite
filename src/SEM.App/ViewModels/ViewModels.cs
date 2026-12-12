@@ -27,9 +27,10 @@ public sealed class MainViewModel : ObservableObject
     {
         Overview = new OverviewViewModel(services);
         Settings = new SettingsViewModel(services);
+        NewProject = new NewProjectViewModel(services);
         Diagnostics = new DiagnosticsViewModel(services);
         Log = new LogViewModel(services);
-        Pages = [Overview, Settings, Diagnostics, Log];
+        Pages = [Overview, NewProject, Settings, Diagnostics, Log];
 
         // Brez osnovne lokacije uporabnika takoj usmerimo v Nastavitve.
         _selectedPage = string.IsNullOrWhiteSpace(services.Configuration.StorageRoot) ? Settings : Overview;
@@ -40,6 +41,7 @@ public sealed class MainViewModel : ObservableObject
     public string WindowTitle => $"SVAROX Engineering Manager {AppInfo.Version}";
     public OverviewViewModel Overview { get; }
     public SettingsViewModel Settings { get; }
+    public NewProjectViewModel NewProject { get; }
     public DiagnosticsViewModel Diagnostics { get; }
     public LogViewModel Log { get; }
     public ObservableCollection<PageViewModel> Pages { get; }
