@@ -25,6 +25,41 @@ public sealed record NewProjectRow(
     string? RelativePath,
     string? IpjRelativePath);
 
+/// <summary>Projekt v registru (seznam in podrobnosti).</summary>
+public sealed class ProjectListRow
+{
+    public string ProjectID { get; init; } = "";
+    public string ProjectNumber { get; init; } = "";
+    public string Title { get; init; } = "";
+    public string GroupCode { get; init; } = "";
+    public string GroupName { get; init; } = "";
+    public string GroupFolder { get; init; } = "";
+    public string TypeCode { get; init; } = "";
+    public string TypeName { get; init; } = "";
+    public string StatusCode { get; init; } = "";
+    public string StatusName { get; init; } = "";
+    public string? CustomerID { get; init; }
+    public string? CustomerName { get; init; }
+    public string? CustomerCountry { get; init; }
+    public string? CustomerContact { get; init; }
+    public string? RootKey { get; init; }
+    public string? RelativePath { get; init; }
+    public string? IpjRelativePath { get; init; }
+    public string? TemplateCode { get; init; }
+    public string? TemplateVersion { get; init; }
+    public string CreatedAt { get; init; } = "";
+    public string CreatedBy { get; init; } = "";
+    public string? ModifiedAt { get; init; }
+    public string? ModifiedBy { get; init; }
+}
+
+public sealed class ProjectStatusRow
+{
+    public string Code { get; init; } = "";
+    public string Name_SLO { get; init; } = "";
+    public bool IsClosed { get; init; }
+}
+
 /// <summary>Register projektov in strank (Projects, Customers). Pisanje v transakciji klicatelja.</summary>
 public sealed class ProjectRepository
 {
@@ -82,4 +117,56 @@ public sealed class ProjectRepository
         connection.ExecuteScalar<string?>(
             "SELECT ProjectNumber FROM Projects WHERE RootKey = @rootKey AND RelativePath = @relativePath COLLATE NOCASE",
             new { rootKey, relativePath }, transaction);
+
+    private const string ProjectSelect = """
+        SELECT p.ProjectID, p.ProjectNumber, p.Title, g.GroupCode, g.Name_SLO AS GroupName, g.FolderName AS GroupFolder,
+               t.Code AS TypeCode, t.Name_SLO AS TypeName, s.Code AS StatusCode, s.Name_SLO AS StatusName,
+               c.CustomerID, c.Name AS CustomerName, c.Country AS CustomerCountry, c.Contact AS CustomerContact,
+               p.RootKey, p.RelativePath, p.IpjRelativePath, pt.Code AS TemplateCode, v.Version AS TemplateVersion,
+               p.CreatedAt, p.CreatedBy, p.ModifiedAt, p.ModifiedBy
+        FROM Projects p
+        JOIN ProjectGroups g ON g.GroupID = p.GroupID
+        JOIN ProjectTypes t ON t.TypeID = p.TypeID
+        JOIN ProjectStatuses s ON s.StatusID = p.StatusID
+        LEFT JOIN Customers c ON c.CustomerID = p.CustomerID
+        LEFT JOIN ProjectTemplateVersions v ON v.VersionID = p.ProjectTemplateVersionID
+        LEFT JOIN ProjectTemplates pt ON pt.TemplateID = v.TemplateID
+        """;
+
+    public IReadOnlyList<ProjectListRow> Projects(DbConnection connection) =>
+        connection.Query<ProjectListRow>(ProjectSelect + " ORDER BY p.ProjectNumber").ToList();
+
+    public ProjectListRow? FindProject(DbConnection connection, string projectId, DbTransaction? transaction = null) =>
+        connection.QuerySingleOrDefault<ProjectListRow>(ProjectSelect + " WHERE p.ProjectID = @projectId", new { projectId }, transaction);
+
+    public IReadOnlyList<ProjectStatusRow> Statuses(DbConnection connection) =>
+        connection.Query<ProjectStatusRow>("SELECT Code, Name_SLO, IsClosed FROM ProjectStatuses ORDER BY IsClosed, rowid").ToList();
+
+    public void UpdateProjectDetails(DbConnection connection, DbTransaction transaction, string projectId, string title, string? customerId, string user, string now) =>
+        ExpectOne(connection.Execute("""
+            UPDATE Projects SET Title = @title, CustomerID = @customerId, ModifiedAt = @now, ModifiedBy = @user WHERE ProjectID = @projectId
+            """, new { projectId, title, customerId, user, now }, transaction), projectId);
+
+    public void UpdateProjectStatus(DbConnection connection, DbTransaction transaction, string projectId, string statusCode, string user, string now) =>
+        ExpectOne(connection.Execute("""
+            UPDATE Projects SET StatusID = (SELECT StatusID FROM ProjectStatuses WHERE Code = @statusCode), ModifiedAt = @now, ModifiedBy = @user
+            WHERE ProjectID = @projectId AND EXISTS (SELECT 1 FROM ProjectStatuses WHERE Code = @statusCode)
+            """, new { projectId, statusCode, user, now }, transaction), projectId);
+
+    public void UpdateProjectLocation(DbConnection connection, DbTransaction transaction, string projectId, string? rootKey, string? relativePath,
+        string? ipjRelativePath, string user, string now) =>
+        ExpectOne(connection.Execute("""
+            UPDATE Projects SET RootKey = @rootKey, RelativePath = @relativePath, IpjRelativePath = @ipjRelativePath, ModifiedAt = @now, ModifiedBy = @user
+            WHERE ProjectID = @projectId
+            """, new { projectId, rootKey, relativePath, ipjRelativePath, user, now }, transaction), projectId);
+
+    public void UpdateCustomer(DbConnection connection, DbTransaction transaction, string customerId, string name, string? country, string? contact, string user, string now) =>
+        ExpectOne(connection.Execute("""
+            UPDATE Customers SET Name = @name, Country = @country, Contact = @contact, ModifiedAt = @now, ModifiedBy = @user WHERE CustomerID = @customerId
+            """, new { customerId, name, country, contact, user, now }, transaction), customerId);
+
+    private static void ExpectOne(int affected, string id)
+    {
+        if (affected != 1) throw new InvalidOperationException($"Zapis {id} ne obstaja ali vrednost ni veljavna (spremenjenih vrstic: {affected}).");
+    }
 }

@@ -22,6 +22,10 @@ public interface IStorageProvider
     void CopyFile(string source, string target);
     /// <summary>Preimenuje/premakne mapo na istem nosilcu; cilj ne sme obstajati.</summary>
     void MoveDirectory(string source, string target);
+    /// <summary>Preimenuje/premakne datoteko; cilj ne sme obstajati.</summary>
+    void MoveFile(string source, string target);
+    /// <summary>Datoteke v mapi (rekurzivno), ki jih ima odprte drug program (ni jih mogoče odpreti izključno).</summary>
+    IReadOnlyList<string> FindLockedFiles(string directory);
     /// <summary>Izbriše mapo z vsebino. Klicatelj sme brisati samo mapo, ki jo je sam ustvaril (npr. začasno .tmp).</summary>
     void DeleteDirectory(string path);
 }
@@ -77,6 +81,24 @@ public sealed class LocalFileStorage : IStorageProvider
                 Thread.Sleep(200 * attempt);
             }
         }
+    }
+
+    public void MoveFile(string source, string target) => File.Move(source, target, overwrite: false);
+
+    public IReadOnlyList<string> FindLockedFiles(string directory)
+    {
+        var locked = new List<string>();
+        foreach (var file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
+        {
+            try
+            {
+                // Branje brez deljenja: ne uspe, če ima datoteko odprto katerikoli drug program (tudi samo za branje).
+                using var _ = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None);
+            }
+            catch (IOException) { locked.Add(file); }
+            catch (UnauthorizedAccessException) { locked.Add(file); }
+        }
+        return locked;
     }
 
     public void DeleteDirectory(string path) => Directory.Delete(path, recursive: true);

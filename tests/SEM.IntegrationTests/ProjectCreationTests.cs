@@ -15,7 +15,7 @@ public class ProjectCreationTests
         new Dictionary<ProjectKind, string> { [ProjectKind.Customer] = "", [ProjectKind.Development] = "R" }, "{ProjectNumber}-{Title}");
 
     /// <summary>Shramba, ki ob izbranem klicu vrže IOException (simulacija napake v posameznem koraku).</summary>
-    private sealed class FaultyStorage(int failOnCopy = 0, bool failOnMove = false) : IStorageProvider
+    internal sealed class FaultyStorage(int failOnCopy = 0, bool failOnMove = false) : IStorageProvider
     {
         private readonly LocalFileStorage _inner = new();
         private int _copies;
@@ -26,6 +26,8 @@ public class ProjectCreationTests
         public IReadOnlyList<string> ListEntries(string directory) => _inner.ListEntries(directory);
         public void CreateDirectory(string path) => _inner.CreateDirectory(path);
         public void DeleteDirectory(string path) => _inner.DeleteDirectory(path);
+        public void MoveFile(string source, string target) => _inner.MoveFile(source, target);
+        public IReadOnlyList<string> FindLockedFiles(string directory) => _inner.FindLockedFiles(directory);
 
         public void CopyFile(string source, string target)
         {
@@ -40,7 +42,7 @@ public class ProjectCreationTests
         }
     }
 
-    private sealed class Env : IDisposable
+    internal sealed class Env : IDisposable
     {
         public Env()
         {

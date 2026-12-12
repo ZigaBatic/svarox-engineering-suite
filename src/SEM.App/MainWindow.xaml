@@ -211,6 +211,148 @@
             </ScrollViewer>
         </DataTemplate>
 
+        <!-- Projekti – register (faza 02d) -->
+        <DataTemplate DataType="{x:Type vm:ProjectsViewModel}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                    <TextBlock Text="Projekti" Style="{StaticResource PageTitle}" Margin="0,0,16,0" />
+                    <Button Content="Osveži" Command="{Binding RefreshCommand}" VerticalAlignment="Top" />
+                </StackPanel>
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="170" />
+                        <ColumnDefinition Width="120" />
+                        <ColumnDefinition Width="120" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" VerticalContentAlignment="Center"
+                             ToolTip="Iskanje po številki, nazivu ali stranki" />
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding GroupFilters}" SelectedItem="{Binding GroupFilter}" DisplayMemberPath="Display" Margin="0,0,8,0" />
+                    <ComboBox Grid.Column="2" ItemsSource="{Binding TypeFilters}" SelectedItem="{Binding TypeFilter}" DisplayMemberPath="Display" Margin="0,0,8,0" />
+                    <ComboBox Grid.Column="3" ItemsSource="{Binding StatusFilters}" SelectedItem="{Binding StatusFilter}" DisplayMemberPath="Display" />
+                </Grid>
+                <TextBox DockPanel.Dock="Bottom" Text="{Binding Message, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" Margin="0,8,0,0"
+                         MinHeight="44" FontFamily="Consolas" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="460" />
+                    </Grid.ColumnDefinitions>
+                    <DockPanel Margin="0,0,12,0">
+                        <TextBlock DockPanel.Dock="Bottom" Text="{Binding Summary}" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" />
+                        <ListView ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}">
+                            <ListView.View>
+                                <GridView>
+                                    <GridViewColumn Header="Številka" Width="80" DisplayMemberBinding="{Binding Number}" />
+                                    <GridViewColumn Header="Naziv" Width="200" DisplayMemberBinding="{Binding Title}" />
+                                    <GridViewColumn Header="Stranka" Width="140" DisplayMemberBinding="{Binding Customer}" />
+                                    <GridViewColumn Header="Vrsta" Width="110" DisplayMemberBinding="{Binding Type}" />
+                                    <GridViewColumn Header="Status" Width="90" DisplayMemberBinding="{Binding Status}" />
+                                </GridView>
+                            </ListView.View>
+                        </ListView>
+                    </DockPanel>
+
+                    <TabControl Grid.Column="1" IsEnabled="{Binding HasSelection}">
+                        <TabItem Header="Podatki">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel Margin="8">
+                                    <ItemsControl ItemsSource="{Binding Details}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,1">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="80" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Name}" Foreground="{StaticResource MutedBrush}" />
+                                                    <TextBox Grid.Column="1" Text="{Binding Value, Mode=OneWay}" IsReadOnly="True" BorderThickness="0"
+                                                             Background="Transparent" TextWrapping="Wrap" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Button Content="Odpri mapo" Command="{Binding OpenFolderCommand}" HorizontalAlignment="Left" Margin="0,6,0,0" />
+
+                                    <TextBlock Text="Urejanje" Style="{StaticResource SectionTitle}" />
+                                    <TextBlock Text="Naziv projekta" Foreground="{StaticResource MutedBrush}" />
+                                    <TextBox Text="{Binding EditTitle, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+                                    <StackPanel Visibility="{Binding IsCustomerProject, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="Stranka" Foreground="{StaticResource MutedBrush}" />
+                                        <ComboBox ItemsSource="{Binding Customers}" SelectedItem="{Binding EditCustomer}" DisplayMemberPath="Display" Margin="0,2,0,6" />
+                                    </StackPanel>
+                                    <TextBlock Text="Status" Foreground="{StaticResource MutedBrush}" />
+                                    <ComboBox ItemsSource="{Binding Statuses}" SelectedItem="{Binding EditStatus}" DisplayMemberPath="Display" Margin="0,2,0,6" />
+                                    <Button Content="Shrani" Command="{Binding SaveDetailsCommand}" HorizontalAlignment="Left" />
+                                    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0"
+                                               Text="Shrani spremeni samo register. Status ne premika map. Ime mape spremeniš v zavihku »Mapa«." />
+
+                                    <StackPanel Visibility="{Binding IsCustomerProject, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="Podatki stranke" Style="{StaticResource SectionTitle}" />
+                                        <TextBlock Text="Naziv" Foreground="{StaticResource MutedBrush}" />
+                                        <TextBox Text="{Binding CustomerName, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,4" />
+                                        <TextBlock Text="Država" Foreground="{StaticResource MutedBrush}" />
+                                        <TextBox Text="{Binding CustomerCountry, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,4" />
+                                        <TextBlock Text="Kontakt" Foreground="{StaticResource MutedBrush}" />
+                                        <TextBox Text="{Binding CustomerContact, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+                                        <Button Content="Shrani stranko" Command="{Binding SaveCustomerCommand}" HorizontalAlignment="Left" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+                        <TabItem Header="Mapa">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel Margin="8">
+                                    <TextBlock Text="Preimenuj mapo (D29)" Style="{StaticResource SectionTitle}" Margin="0,0,0,6" />
+                                    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
+                                               Text="Mapa in IPJ dobita ime po nazivu projekta (najprej ga popravi v zavihku »Podatki«) ali po ročno vnesenem imenu. Številka ostane. Inventor mora biti zaprt." />
+                                    <TextBlock Text="Naziv v imenu mape (prazno = iz naziva projekta)" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0" />
+                                    <TextBox Text="{Binding RenameFolderTitle, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,6" />
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="Predogled" Command="{Binding PreviewRenameCommand}" />
+                                        <Button Content="Preimenuj mapo" Command="{Binding RenameCommand}" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                    <TextBlock Text="Sedaj" Foreground="{StaticResource MutedBrush}" Margin="0,10,0,0" />
+                                    <TextBox Text="{Binding RenameOld, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" TextWrapping="Wrap" />
+                                    <TextBlock Text="Novo" Foreground="{StaticResource MutedBrush}" />
+                                    <TextBox Text="{Binding RenameNew, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" TextWrapping="Wrap" FontWeight="SemiBold" />
+                                    <TextBlock Text="IPJ" Foreground="{StaticResource MutedBrush}" />
+                                    <TextBox Text="{Binding RenameIpj, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" TextWrapping="Wrap" />
+                                    <ItemsControl ItemsSource="{Binding RenameMessages}" Margin="0,6,0,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Margin="0,2">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="#B45309" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsError}" Value="True">
+                                                                    <Setter Property="Foreground" Value="#B91C1C" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </TabItem>
+                        <TabItem Header="Dokumentacija">
+                            <TextBlock Margin="8" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Text="Dokumentacija projekta – faza 03 (Inventor) in 05." />
+                        </TabItem>
+                        <TabItem Header="Izračuni">
+                            <TextBlock Margin="8" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Text="Izračuni – faza 04." />
+                        </TabItem>
+                        <TabItem Header="Revizije">
+                            <TextBlock Margin="8" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Text="Revizije – faza 05." />
+                        </TabItem>
+                    </TabControl>
+                </Grid>
+            </DockPanel>
+        </DataTemplate>
+
         <!-- Diagnostika -->
         <DataTemplate DataType="{x:Type vm:DiagnosticsViewModel}">
             <DockPanel>
