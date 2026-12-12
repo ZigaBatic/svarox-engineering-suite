@@ -39,7 +39,7 @@ Verzija 0.2 (12. 12. 2026 – faza 02: D3/D13 vezaj, D25–D28, O-5 zaprto). Vsa
 
 | # | Tema | Rešitev | Datum |
 |---|---|---|---|
-| O-5 | Obstoječi `01_Razvojni projekti\30_12_7x99` (IPJ + 190 CAD) | Uredi ga funkcija »Uvoz z ureditvijo« (faza 02e: suhi tek, ZIP varnostna kopija, izvedba po potrditvi, Audit): vsebina → `30_12_7x99\R30_0001-12_7_SIDEC_2026\`, IPJ → `R30_0001-12_7_SIDEC_2026.ipj`, `01_Projektno Vodenje`→`01_Projektno vodenje`, `01_Vhodni Podatki`→`01_Vhodni_podatki`; manjkajoče mape iz predloge se dodajo, nič se ne briše; imena CAD datotek ostanejo. IPJ ima samo Workspace `.` (preverjeno) – preizkus v Inventorju po ureditvi obvezen. **Ime potrditi** (uporabnik napisal `R30-0001-…`, po D1 `R30_0001`). | 12. 12. 2026 |
+| O-5 | Obstoječi `01_Razvojni projekti\30_12_7x99` (IPJ + 190 CAD) | Uredi ga funkcija »Uvoz z ureditvijo« (faza 02e: suhi tek, ZIP varnostna kopija, izvedba po potrditvi, Audit): vsebina → `30_12_7x99\R30_0001-12_7_SIDEC_2026\`, IPJ → `R30_0001-12_7_SIDEC_2026.ipj`, `01_Projektno Vodenje`→`01_Projektno vodenje`, `01_Vhodni Podatki`→`01_Vhodni_podatki`; manjkajoče mape iz predloge se dodajo, nič se ne briše; imena CAD datotek ostanejo. IPJ ima samo Workspace `.` (preverjeno) – preizkus v Inventorju po ureditvi obvezen. Ime `R30_0001-12_7_SIDEC_2026` potrdil uporabnik. | 12. 12. 2026 |
 
 ## Predpostavke (veljajo do preklica)
 
