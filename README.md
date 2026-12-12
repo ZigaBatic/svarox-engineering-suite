@@ -8,7 +8,7 @@ Specifikacija: `docs/MASTER_SPECIFICATION.md` (SRS v0.2). Odločitve: `docs/DECI
 | Faza | Vsebina | Stanje |
 |---|---|---|
 | 00 | Arhitektura, inventura, odločitve D1–D23 | zaključena |
-| 01 | Temelji: Core, konfiguracija, PathResolver, Logger, Storage, SQLite + migracije, WPF lupina | CI zelen (38 testov), čaka ročni test aplikacije |
+| 01 | Temelji: Core, konfiguracija, PathResolver, Logger, Storage, SQLite + migracije, WPF lupina | zaključena (39 testov, ročni test OK) |
 | 02 | Project Manager | – |
 
 ## Struktura

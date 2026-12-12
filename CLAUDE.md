@@ -43,5 +43,5 @@ dotnet run --project src/SEM.App
 CI: `.github/workflows/build.yml` (Windows, build + test + publish) ob vsakem push na `main`.
 
 ## Stanje
-- Faza 00 zaključena. Faza 01 (temelji) – CI zelen (38 testov); čaka ročni test WPF aplikacije pri uporabniku (prvi zagon, izbira StorageRoot, Diagnostika, Log).
+- Faza 00 zaključena. Faza 01 (temelji) zaključena 12. 12. 2026: CI zelen (39 testov), ročni test pri uporabniku uspešen (StorageRoot nastavljen, Diagnostika 0 napak / 3 opozorila – mape 07_Kalkulatorji, 08_Engineering_Manager, 09_Predloge_porocil še ne obstajajo, pričakovano; Log in Audit delujeta). Varnostni popravek SQLite (D24).
 - Naslednje: faza 02 Project Manager (po potrditvi faze 01). Faza 03 zahteva Inventor 2027 na tem računalniku.
