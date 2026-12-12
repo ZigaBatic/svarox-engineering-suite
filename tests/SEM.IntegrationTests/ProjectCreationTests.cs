@@ -15,10 +15,11 @@ public class ProjectCreationTests
         new Dictionary<ProjectKind, string> { [ProjectKind.Customer] = "", [ProjectKind.Development] = "R" }, "{ProjectNumber}-{Title}");
 
     /// <summary>Shramba, ki ob izbranem klicu vrže IOException (simulacija napake v posameznem koraku).</summary>
-    internal sealed class FaultyStorage(int failOnCopy = 0, bool failOnMove = false) : IStorageProvider
+    internal sealed class FaultyStorage(int failOnCopy = 0, bool failOnMove = false, int failOnMoveNumber = 0) : IStorageProvider
     {
         private readonly LocalFileStorage _inner = new();
         private int _copies;
+        private int _moves;
         public bool FileExists(string path) => _inner.FileExists(path);
         public bool DirectoryExists(string path) => _inner.DirectoryExists(path);
         public Task<string> ComputeSha256Async(string path, CancellationToken ct = default) => _inner.ComputeSha256Async(path, ct);
@@ -26,8 +27,14 @@ public class ProjectCreationTests
         public IReadOnlyList<string> ListEntries(string directory) => _inner.ListEntries(directory);
         public void CreateDirectory(string path) => _inner.CreateDirectory(path);
         public void DeleteDirectory(string path) => _inner.DeleteDirectory(path);
-        public void MoveFile(string source, string target) => _inner.MoveFile(source, target);
+        public void MoveFile(string source, string target)
+        {
+            if (++_moves == failOnMoveNumber) throw new IOException("Simulirana napaka pri premiku datoteke.");
+            _inner.MoveFile(source, target);
+        }
         public IReadOnlyList<string> FindLockedFiles(string directory) => _inner.FindLockedFiles(directory);
+        public void DeleteFile(string path) => _inner.DeleteFile(path);
+        public int CreateZip(string sourceDirectory, string zipFile) => _inner.CreateZip(sourceDirectory, zipFile);
 
         public void CopyFile(string source, string target)
         {
@@ -37,7 +44,7 @@ public class ProjectCreationTests
 
         public void MoveDirectory(string source, string target)
         {
-            if (failOnMove) throw new IOException("Simulirana napaka pri preimenovanju.");
+            if (failOnMove || ++_moves == failOnMoveNumber) throw new IOException("Simulirana napaka pri preimenovanju.");
             _inner.MoveDirectory(source, target);
         }
     }

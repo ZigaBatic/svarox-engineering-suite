@@ -73,8 +73,7 @@ public sealed class ProjectCreationService(
     private readonly ProjectRepository _projects = new();
     private readonly ProjectNumberService _numbers = new(rules, time: time);
     private readonly ProjectTemplateService _templates = new(paths, time: time);
-
-    private sealed record Inputs(ProjectGroupRow Group, string Title, CustomerRow? Customer, NewCustomer? NewCustomer, string FolderTitle);
+    private readonly ProjectInputResolver _inputs = new(rules);
 
     private sealed record Location(string GroupFolder, bool GroupFolderExists, string FolderName, string ProjectFolder, string TempFolder);
 
@@ -85,7 +84,7 @@ public sealed class ProjectCreationService(
         var warnings = new List<string>();
         using var connection = database.OpenConnection();
 
-        var inputs = ResolveInputs(connection, null, request);
+        var inputs = _inputs.Resolve(connection, null, request.Kind, request.GroupCode, request.Title, request.CustomerId, request.NewCustomer, request.FolderTitle);
         if (inputs.IsFailure)
             return new(null, null, null, null, null, null, [inputs.Error!], warnings);
         var (group, _, _, _, folderTitle) = inputs.Value!;
@@ -150,7 +149,7 @@ public sealed class ProjectCreationService(
         // Pisalna transakcija (BEGIN IMMEDIATE): številka, stranka in zapis projekta se potrdijo skupaj ali nič.
         using var tx = connection.BeginTransaction();
 
-        var inputs = ResolveInputs(connection, tx, request);
+        var inputs = _inputs.Resolve(connection, tx, request.Kind, request.GroupCode, request.Title, request.CustomerId, request.NewCustomer, request.FolderTitle);
         if (inputs.IsFailure) return Fail(inputs.Error!);
         var (group, title, customer, newCustomer, folderTitle) = inputs.Value!;
 
@@ -265,61 +264,6 @@ public sealed class ProjectCreationService(
         catch (Exception ex) { _log.Error(Module, "CreateProject", "Rollback ni uspel.", ex); }
     }
 
-    private Result<Inputs> ResolveInputs(DbConnection connection, DbTransaction? tx, ProjectCreationRequest r)
-    {
-        var group = new ProjectCounterRepository().FindGroup(connection, r.GroupCode ?? "", tx);
-        if (group is null) return Result.Failure<Inputs>("PROJECT_GROUP_UNKNOWN", "Projektna skupina ni izbrana.");
-        if (!group.Active) return Result.Failure<Inputs>("PROJECT_GROUP_INACTIVE", $"Projektna skupina {group.GroupCode} ni aktivna.");
-
-        string title;
-        CustomerRow? customer = null;
-        NewCustomer? newCustomer = null;
-        if (r.Kind == ProjectKind.Customer)
-        {
-            if (r.CustomerId is not null && r.NewCustomer is not null)
-                return Result.Failure<Inputs>("CUSTOMER_AMBIGUOUS", "Izberi obstoječo stranko ali vnesi novo, ne obojega.");
-            if (r.NewCustomer is not null)
-            {
-                var name = r.NewCustomer.Name?.Trim();
-                if (string.IsNullOrEmpty(name)) return Result.Failure<Inputs>("CUSTOMER_NAME_EMPTY", "Naziv nove stranke ni vnesen.");
-                var existing = _projects.FindCustomerByName(connection, name, tx);
-                if (existing is not null)
-                    return Result.Failure<Inputs>("CUSTOMER_EXISTS", $"Stranka »{existing.Name}« je že v registru – izberi jo s seznama.");
-                newCustomer = new NewCustomer(name, Blank(r.NewCustomer.Country), Blank(r.NewCustomer.Contact));
-                title = name;
-            }
-            else if (r.CustomerId is not null)
-            {
-                customer = _projects.FindCustomer(connection, r.CustomerId, tx);
-                if (customer is null) return Result.Failure<Inputs>("CUSTOMER_UNKNOWN", "Izbrana stranka ne obstaja v registru.");
-                title = customer.Name;
-            }
-            else return Result.Failure<Inputs>("CUSTOMER_MISSING", "Stranka ni izbrana.");
-        }
-        else
-        {
-            title = r.Title?.Trim() ?? "";
-            if (title.Length == 0) return Result.Failure<Inputs>("PROJECT_TITLE_EMPTY", "Naziv projekta ni vnesen.");
-        }
-
-        string folderTitle;
-        var manual = r.FolderTitle?.Trim();
-        if (!string.IsNullOrEmpty(manual))
-        {
-            if (!FolderNameSanitizer.IsValid(manual, rules.FolderTitleMaxLength))
-                return Result.Failure<Inputs>("FOLDER_TITLE_INVALID",
-                    $"Ime mape »{manual}« ni veljavno: dovoljeni so A–Z, a–z, 0–9 in _ (brez _ na začetku/koncu in brez __), največ {rules.FolderTitleMaxLength} znakov.");
-            folderTitle = manual;
-        }
-        else
-        {
-            var sanitized = FolderNameSanitizer.Sanitize(title, rules.FolderTitleMaxLength);
-            if (sanitized.IsFailure) return Result.Failure<Inputs>(sanitized.Error!.Code, sanitized.Error.Message);
-            folderTitle = sanitized.Value!;
-        }
-        return Result.Success(new Inputs(group, title, customer, newCustomer, folderTitle));
-    }
-
     private Result<Location> CheckLocation(DbConnection connection, DbTransaction? tx, ProjectKind kind, ProjectGroupRow group, ProjectNumber number, string folderTitle)
     {
         var folderName = rules.FolderName(number, folderTitle);
@@ -365,5 +309,4 @@ public sealed class ProjectCreationService(
         return Result.Success(new Location(groupFolder, groupExists, folderName.Value!, projectFolder, tempFolder));
     }
 
-    private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 }

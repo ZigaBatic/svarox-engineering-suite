@@ -26,6 +26,10 @@ public interface IStorageProvider
     void MoveFile(string source, string target);
     /// <summary>Datoteke v mapi (rekurzivno), ki jih ima odprte drug program (ni jih mogoče odpreti izključno).</summary>
     IReadOnlyList<string> FindLockedFiles(string directory);
+    /// <summary>Izbriše datoteko. Klicatelj sme brisati samo datoteko, ki jo je sam ustvaril (razveljavitev).</summary>
+    void DeleteFile(string path);
+    /// <summary>ZIP arhiv mape (vključno z mapo samo); vrne število datotek v arhivu. Cilj ne sme obstajati.</summary>
+    int CreateZip(string sourceDirectory, string zipFile);
     /// <summary>Izbriše mapo z vsebino. Klicatelj sme brisati samo mapo, ki jo je sam ustvaril (npr. začasno .tmp).</summary>
     void DeleteDirectory(string path);
 }
@@ -99,6 +103,17 @@ public sealed class LocalFileStorage : IStorageProvider
             catch (UnauthorizedAccessException) { locked.Add(file); }
         }
         return locked;
+    }
+
+    public void DeleteFile(string path) => File.Delete(path);
+
+    public int CreateZip(string sourceDirectory, string zipFile)
+    {
+        if (File.Exists(zipFile)) throw new IOException($"Arhiv že obstaja: {zipFile}");
+        Directory.CreateDirectory(Path.GetDirectoryName(zipFile)!);
+        System.IO.Compression.ZipFile.CreateFromDirectory(sourceDirectory, zipFile, System.IO.Compression.CompressionLevel.Fastest, includeBaseDirectory: true);
+        using var zip = System.IO.Compression.ZipFile.OpenRead(zipFile);
+        return zip.Entries.Count(e => !e.FullName.EndsWith('/'));
     }
 
     public void DeleteDirectory(string path) => Directory.Delete(path, recursive: true);
