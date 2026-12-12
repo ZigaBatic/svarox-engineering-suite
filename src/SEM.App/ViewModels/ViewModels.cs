@@ -7,6 +7,7 @@ using SEM.Core;
 using SEM.Core.Configuration;
 using SEM.Core.Diagnostics;
 using SEM.Logging;
+using SEM.Projects.Templates;
 using SEM.Storage;
 
 namespace SEM.App.ViewModels;
@@ -205,6 +206,19 @@ public sealed class DiagnosticsViewModel : PageViewModel
         Items.Clear();
         foreach (var item in new StartupValidator(_s.Configuration, _s.Paths).Run())
             Items.Add(item);
+
+        // Projektna predloga (D26, D27) – samo branje; verzija se vpiše v register ob prvem novem projektu.
+        try
+        {
+            using var conn = _s.Database.OpenConnection();
+            foreach (var item in new ProjectTemplateService(_s.Paths).Inspect(conn).Checks)
+                Items.Add(item with { Check = "Predloga: " + item.Check });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Items.Add(new DiagnosticItem(DiagnosticSeverity.Error, "Predloga", ex.Message));
+            _s.Logger.Error(AppServices.Module, "Diagnostics", "Branje projektne predloge ni uspelo.", ex);
+        }
         var errors = Items.Count(i => i.Severity == DiagnosticSeverity.Error);
         var warnings = Items.Count(i => i.Severity == DiagnosticSeverity.Warning);
         _s.Logger.Info(AppServices.Module, "Diagnostics", $"Preverjanj: {Items.Count}, napak: {errors}, opozoril: {warnings}.");

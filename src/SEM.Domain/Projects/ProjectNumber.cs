@@ -16,6 +16,14 @@ public static class ProjectKindExtensions
     /// <summary>Ime ključa v konfiguraciji Numbering.TypePrefix.</summary>
     public static string ConfigName(this ProjectKind kind) => kind.ToString();
 
+    /// <summary>Ključ v konfiguraciji za mapo projektov te vrste (D3); vsebuje {GroupFolder}.</summary>
+    public static string ProjectsRootKey(this ProjectKind kind) => kind switch
+    {
+        ProjectKind.Development => "DevelopmentProjectsRoot",
+        ProjectKind.Customer => "CustomerProjectsRoot",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+    };
+
     public static ProjectKind FromCode(string code) => code switch
     {
         "DEV" => ProjectKind.Development,

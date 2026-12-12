@@ -14,6 +14,8 @@
     <ProjectReference Include="..\SEM.Logging\SEM.Logging.csproj" />
     <ProjectReference Include="..\SEM.Storage\SEM.Storage.csproj" />
     <ProjectReference Include="..\SEM.Database\SEM.Database.csproj" />
+    <ProjectReference Include="..\SEM.Domain\SEM.Domain.csproj" />
+    <ProjectReference Include="..\SEM.Projects\SEM.Projects.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" />

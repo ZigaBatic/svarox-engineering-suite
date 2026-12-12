@@ -23,5 +23,6 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\SEM.UnitTests\TestFolder.cs" Link="TestFolder.cs" />
+    <None Include="..\..\config\default.json" Link="config\default.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

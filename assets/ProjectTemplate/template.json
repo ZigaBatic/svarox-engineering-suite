@@ -1,0 +1,23 @@
+{
+  // Manifest projektne predloge (D26). Kopiraj v 02_Knjižnica\06_Projektna_predloga\template.json.
+  // Ob vsaki spremembi vsebine predloge povečaj Version (1.0.0 → 1.0.1), sicer Diagnostika javi napako.
+  "Code": "SVAROX_PROJEKT",
+  "Name": "Projektna predloga SVAROX",
+  "Version": "1.0.0",
+
+  // Mape/datoteke, ki se kopirajo samo za eno vrsto projekta (Development = razvojni, Customer = strankin).
+  "OnlyFor": {
+    "Customer": [ "06_Porocila" ]
+  },
+
+  // Predložni IPJ po vrsti projekta (D27); kopira se kot <ime mape projekta>.ipj, drugi se ne kopira.
+  "Ipj": {
+    "Development": "02_CAD/Project_DEV.ipj",
+    "Customer": "02_CAD/Project_CUS.ipj"
+  },
+
+  // Preimenovanje ob kopiranju; žetona {ProjectNumber} (npr. 30_0001) in {ProjectFolder} (npr. 30_0001-Zicna_tovarna).
+  "Rename": {
+    "03_Podatki/01_Vhodni_podatki/Opis_projekta.docx": "{ProjectNumber}_Opis_projekta.docx"
+  }
+}
