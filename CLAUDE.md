@@ -1,0 +1,47 @@
+# CLAUDE.md – SVAROX Engineering Suite
+
+Navodila za Claude Code v tem repozitoriju.
+
+## Sodelovanje
+- Uporabnik: Žiga Batič, SVAROX DEFENCE (dovodi streliva – chute). Komunikacija v **slovenščini, tikanje**.
+- **Preden karkoli generiraš ali spremeniš, se dogovori.** Odločitve so v `docs/DECISIONS.md` (D1–D23, odprta vprašanja O-x). Nova odločitev → najprej vprašaj, nato zapiši v DECISIONS.md.
+- Delo po korakih; vsak korak uporabnik testira. Ne razvijaj vseh modulov naenkrat (SRS).
+- Okolje uporabnika: Windows 11, Autodesk Inventor Professional 2027.1, angleški Excel.
+
+## Obvezne omejitve (SRS v0.2, `docs/MASTER_SPECIFICATION.md`)
+- Ne preimenuj in ne premikaj obstoječih projektov samodejno. Odstranitev ne sme brisati projektov, baze ali knjižnice.
+- Brez plačljivih knjižnic brez odobritve. Brez novih standardov številčenja brez potrditve.
+- Ohrani delujoče obstoječe funkcionalnosti (iLogic pravila v `02_Knjižnica\03_iLogic`, predloge, materialna knjižnica – materialnih podatkov ne razvijaj znova).
+- Uporabniških poti ne kopiraj slepo; nobenih fiksnih uporabniških imen v poteh. Vse poti iz konfiguracije (`StorageRoot` + relativni ključi).
+- Nastavitev ne prepisuj brez validacije in varnostne kopije. Dokumentov ne spreminjaj brez izrecne uporabnikove operacije.
+- Manjkajočih vrednosti, rezultatov ali odobritev ne izmišljaj. Ničesar ne predstavljaj kot preizkušenega v Inventorju, če test ni bil izveden.
+- Teste izvajaj na nevtralnih demonstracijskih modelih. Aktivna SQLite baza samo na lokalnem disku (ne na omrežju).
+- Nedokumentiranih Inventor API metod ne uporabljaj brez obrazložitve.
+
+## Ključne odločitve (povzetek, podrobno v DECISIONS.md)
+- Projekti: strankin `30_0001`, razvojni `R30_0001`; deli `30_0001-01_01_01` (2-mestna polja). Revizije numerične od 1.
+- Mape skupin: `10_5_56x45`, `20_7_62x51`, `30_12_7x99`, `70_30x173`, `80_40x53`. Razvojni projekti v `01_Projekti\01_Razvojni projekti\<skupina>\`.
+- ERP številka: 6-mestna zaporedna, en števec v Engineering Managerju. Ob izdaji kos dobi ERP številko (ime datoteke + Part Number) in gre v knjižnico `02_Knjižnica\01_Master_modeli\<skupina>\`. Nova revizija = nova ERP številka, stara zaklenjena.
+- Odobren strankin chute: glavni sestav → ERP številka → knjižnica; to je referenčna številka za NATO NSN (`docs/NATO_CODIFICATION.md`). Enak chute = ista ERP številka.
+- Kupljeni/standardni kosi tudi dobijo ERP številko. Izvoz v e-računi: format se določi ob vzpostavitvi ERP (O-19).
+- Brez Vaulta. Vsak projekt ima svoj .ipj v 02_CAD.
+
+## Tehnično
+- .NET 10 (`net10.0`, aplikacija `net10.0-windows` WPF). Knjižnice: Microsoft.Data.Sqlite, Dapper, CommunityToolkit.Mvvm, xUnit (verzije v `Directory.Packages.props`).
+- Arhitektura: `docs/ARCHITECTURE.md`. `SEM.App` ne sme referencirati Inventorja. Poslovna logika gre prek vmesnikov (`IDatabaseProvider`, `IStorageProvider`).
+- Baza: migracije v `database/migrations/sqlite/NNNN_ime.sql` (vgrajene v SEM.Database). **Izvedene migracije se nikoli ne spreminjajo** – vedno nova datoteka.
+- Poti v bazi: `RootKey` + `RelativePath` z ločilom `/`.
+- Log: `%LOCALAPPDATA%\SVAROX\Engineering Suite\Logs`, format v ARCHITECTURE.md §7. Poslovni dogodki → `AuditEvents` (samo dodajanje).
+- UI besedila v slovenščini.
+
+## Ukazi
+```
+dotnet build SVAROX_Engineering_Suite.sln
+dotnet test SVAROX_Engineering_Suite.sln
+dotnet run --project src/SEM.App
+```
+CI: `.github/workflows/build.yml` (Windows, build + test + publish) ob vsakem push na `main`.
+
+## Stanje
+- Faza 00 zaključena. Faza 01 (temelji) – CI zelen (38 testov); čaka ročni test WPF aplikacije pri uporabniku (prvi zagon, izbira StorageRoot, Diagnostika, Log).
+- Naslednje: faza 02 Project Manager (po potrditvi faze 01). Faza 03 zahteva Inventor 2027 na tem računalniku.
