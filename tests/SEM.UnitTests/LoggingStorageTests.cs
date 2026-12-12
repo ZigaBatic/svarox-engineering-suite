@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text.Json.Nodes;
+using SEM.Core;
 using SEM.Core.Configuration;
 using SEM.Core.Paths;
 using SEM.Logging;

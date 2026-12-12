@@ -40,7 +40,9 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider
 
     public string Describe() => DatabaseFile;
 
-    public DbConnection OpenConnection()
+    public DbConnection OpenConnection() => OpenSqlite();
+
+    private SqliteConnection OpenSqlite()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(DatabaseFile)!);
         var connection = new SqliteConnection(ConnectionString);
@@ -54,7 +56,7 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider
     /// <summary>Nastavi WAL (trajna lastnost datoteke). Vrne dejanski način.</summary>
     public string EnableWal()
     {
-        using var connection = OpenConnection();
+        using var connection = OpenSqlite();
         using var cmd = connection.CreateCommand();
         cmd.CommandText = "PRAGMA journal_mode = WAL;";
         return Convert.ToString(cmd.ExecuteScalar(), CultureInfo.InvariantCulture) ?? "";
@@ -70,7 +72,7 @@ public sealed class SqliteDatabaseProvider : IDatabaseProvider
         if (File.Exists(target))
             throw new IOException($"Varnostna kopija že obstaja: {target}");
         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        using var connection = OpenConnection();
+        using var connection = OpenSqlite();
         using var cmd = connection.CreateCommand();
         cmd.CommandText = "VACUUM INTO $target;";
         cmd.Parameters.AddWithValue("$target", target);
