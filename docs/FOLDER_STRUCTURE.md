@@ -71,7 +71,7 @@ Imena map so poenotena (potrjeno v fazi 02): `01_Projektno vodenje`, `01_Vhodni_
 | Type | Single User |
 | Workspace | `.` (mapa 02_CAD) |
 | Included file | prazno |
-| Libraries | `01_Master_modeli` (relativno iz StorageRoot – pot generira program) |
+| Libraries | brez – knjižnice so nastavljene v Inventorju (Application Options), D27 |
 | Templates, Design Data, Content Center Files | Default (iz Application Options) – ne ponavljati poti v IPJ |
 | Use Style Library | Read-Only |
 | Material libraries | `SVAROX_Materials.adsklib` (preveriti, ali se nastavi v IPJ ali v Application Options) |

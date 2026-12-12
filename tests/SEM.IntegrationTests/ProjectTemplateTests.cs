@@ -12,9 +12,6 @@ namespace SEM.IntegrationTests;
 
 public class ProjectTemplateTests
 {
-    private const string CusLibrary = @"..\..\..\..\02_Knjižnica\01_Master_modeli";
-    private const string DevLibrary = @"..\..\..\..\..\02_Knjižnica\01_Master_modeli";
-
     private static readonly NumberingRules Rules = new("{TypePrefix}{GroupCode}_{Seq:0000}",
         new Dictionary<ProjectKind, string> { [ProjectKind.Customer] = "", [ProjectKind.Development] = "R" }, "{ProjectNumber}-{Title}");
 
@@ -25,7 +22,7 @@ public class ProjectTemplateTests
           "Name": "Projektna predloga SVAROX",
           "Version": "1.0.0",
           "OnlyFor": { "Customer": [ "06_Porocila" ] },
-          "Ipj": { "Development": "02_CAD/Project_DEV.ipj", "Customer": "02_CAD/Project_CUS.ipj" },
+          "Ipj": { "Development": "02_CAD/Project.ipj", "Customer": "02_CAD/Project.ipj" },
           "Rename": { "03_Podatki/01_Vhodni_podatki/Opis_projekta.docx": "{ProjectNumber}_Opis_projekta.docx" }
         }
         """;
@@ -53,10 +50,9 @@ public class ProjectTemplateTests
             Directory.CreateDirectory(TemplateDir(t, d));
         if (manifest is not null) File.WriteAllText(TemplateDir(t, "template.json"), manifest);
         File.WriteAllText(TemplateDir(t, "03_Podatki", "01_Vhodni_podatki", "Opis_projekta.docx"), "obrazec");
-        File.WriteAllText(TemplateDir(t, "02_CAD", "OldVersions", "Project_CUS.0001.ipj"), "star");
+        File.WriteAllText(TemplateDir(t, "02_CAD", "OldVersions", "Project.0001.ipj"), "star");
         File.WriteAllText(TemplateDir(t, "Thumbs.db"), "x");
-        WriteIpj(t, "Project_DEV.ipj", Ipj(("Workspace", "Workspace", "."), ("Library", "Master modeli", DevLibrary)));
-        WriteIpj(t, "Project_CUS.ipj", Ipj(("Workspace", "Workspace", "."), ("Library", "Master modeli", CusLibrary)));
+        WriteIpj(t, "Project.ipj", Ipj(("Workspace", "Workspace", ".")));
     }
 
     private static PathResolver Paths(TestFolder t)
@@ -93,7 +89,7 @@ public class ProjectTemplateTests
         Assert.Empty(Warnings(i));
         Assert.Equal(TemplateRegistrationState.NotRegistered, i.State);
         Assert.True(i.CanCreateProjects);
-        Assert.Equal(2, i.Checks.Count(c => c.Detail.Contains("→ MasterModelsRoot")));
+        Assert.Single(i.Checks, c => c.Check == "IPJ Project.ipj" && c.Detail.StartsWith("Workspace = '.'")); // skupna IPJ preverjena enkrat
         Assert.DoesNotContain(i.Template!.Directories, d => d.Contains("OldVersions"));
         Assert.DoesNotContain(i.Template.Files, f => f.Contains("Thumbs.db") || f == "template.json");
     }
@@ -111,7 +107,7 @@ public class ProjectTemplateTests
         Assert.Contains(plan, p => p is { IsDirectory: true, Target: "03_Podatki/02_Izhodni_podatki" });
         var files = plan.Where(p => !p.IsDirectory).ToDictionary(p => p.Source, p => p.Target);
         Assert.Equal(2, files.Count);
-        Assert.Equal("02_CAD/R30_0001-12_7_SIDEC_2026.ipj", files["02_CAD/Project_DEV.ipj"]);
+        Assert.Equal("02_CAD/R30_0001-12_7_SIDEC_2026.ipj", files["02_CAD/Project.ipj"]);
         Assert.Equal("03_Podatki/01_Vhodni_podatki/R30_0001_Opis_projekta.docx", files["03_Podatki/01_Vhodni_podatki/Opis_projekta.docx"]);
         // Mape pred datotekami, starš pred otrokom.
         Assert.True(plan.TakeWhile(p => p.IsDirectory).Count() == plan.Count(p => p.IsDirectory));
@@ -127,8 +123,8 @@ public class ProjectTemplateTests
         var plan = tpl.BuildCopyPlan(ProjectKind.Customer, Rules.Format(ProjectKind.Customer, "30", 1), "30_0001-Zicna_tovarna");
 
         Assert.Contains(plan, p => p.Target == "06_Porocila/02_Released");
-        Assert.Contains(plan, p => p.Target == "02_CAD/30_0001-Zicna_tovarna.ipj" && p.Source == "02_CAD/Project_CUS.ipj");
-        Assert.DoesNotContain(plan, p => p.Source == "02_CAD/Project_DEV.ipj");
+        Assert.Single(plan, p => p.Source == "02_CAD/Project.ipj");
+        Assert.Contains(plan, p => p.Target == "02_CAD/30_0001-Zicna_tovarna.ipj" && p.Source == "02_CAD/Project.ipj");
     }
 
     [Fact]
@@ -160,7 +156,7 @@ public class ProjectTemplateTests
         }
 
         // OldVersions ne vpliva na vsoto.
-        File.WriteAllText(TemplateDir(t, "02_CAD", "OldVersions", "Project_CUS.0002.ipj"), "še starejši");
+        File.WriteAllText(TemplateDir(t, "02_CAD", "OldVersions", "Project.0002.ipj"), "še starejši");
         Assert.Equal(TemplateRegistrationState.Registered, Inspect(t, db).State);
 
         // Sprememba vsebine brez nove verzije = napaka, ustvarjanje ni mogoče.
@@ -195,8 +191,8 @@ public class ProjectTemplateTests
     [InlineData("\"Version\": \"1.0.0\"", "\"Version\": \"1.0\"")]                                  // napačna oblika verzije
     [InlineData("\"Version\": \"1.0.0\"", "\"Version\": \"1.0.0.0\"")]
     [InlineData("\"Customer\": [ \"06_Porocila\" ]", "\"Customer\": [ \"07_Ne_obstaja\" ]")]          // OnlyFor kaže na nič
-    [InlineData("\"Development\": \"02_CAD/Project_DEV.ipj\"", "\"Razvoj\": \"02_CAD/Project_DEV.ipj\"")] // neznana vrsta
-    [InlineData("\"Development\": \"02_CAD/Project_DEV.ipj\", ", "")]                                // IPJ za razvojne manjka
+    [InlineData("\"Development\": \"02_CAD/Project.ipj\"", "\"Razvoj\": \"02_CAD/Project.ipj\"")] // neznana vrsta
+    [InlineData("\"Development\": \"02_CAD/Project.ipj\", ", "")]                                // IPJ za razvojne manjka
     [InlineData("Opis_projekta.docx\": \"{ProjectNumber}", "Ni_tega.docx\": \"{ProjectNumber}")]      // Rename izvor manjka
     [InlineData("\"{ProjectNumber}_Opis_projekta.docx\"", "\"mapa/{ProjectNumber}.docx\"")]          // Rename v drugo mapo
     [InlineData("\"Code\": \"SVAROX_PROJEKT\",", "\"Code\": \"SVAROX_PROJEKT\", \"Neznano\": 1,")]   // neznano polje
@@ -216,24 +212,38 @@ public class ProjectTemplateTests
     {
         using var t = new TestFolder();
         CreateTemplate(t);
-        WriteIpj(t, "Project_CUS.ipj", Ipj(("Workspace", "Workspace", "."), ("Library", "Master modeli", @"C:\Users\nekdo\Dropbox\02_Knjižnica\01_Master_modeli")));
+        WriteIpj(t, "Project.ipj", Ipj(("Workspace", "Workspace", @"C:\Users\nekdo\Dropbox\01_Projekti")));
         var i = Inspect(t, NewDb(t));
-        Assert.Contains(Errors(i), e => e.Check == "IPJ Customer" && e.Detail.Contains("Absolutna pot"));
+        Assert.Contains(Errors(i), e => e.Check == "IPJ Project.ipj" && e.Detail.Contains("Absolutna pot"));
     }
 
     [Fact]
-    public void Wrong_library_depth_or_missing_library_is_warning()
+    public void Library_in_ipj_is_warning()
     {
         using var t = new TestFolder();
         CreateTemplate(t);
-        WriteIpj(t, "Project_DEV.ipj", Ipj(("Workspace", "Workspace", "."), ("Library", "Master modeli", CusLibrary))); // en nivo premalo
-        WriteIpj(t, "Project_CUS.ipj", Ipj(("Workspace", "Workspace", ".")));
+        WriteIpj(t, "Project.ipj", Ipj(("Workspace", "Workspace", "."), ("Library", "Master modeli", @"..\..\..\..\02_Knjižnica\01_Master_modeli")));
         var i = Inspect(t, NewDb(t));
 
         Assert.Empty(Errors(i));
-        Assert.Contains(Warnings(i), w => w.Check == "IPJ Development" && w.Detail.Contains("ne bo kazala"));
-        Assert.Contains(Warnings(i), w => w.Check == "IPJ Customer" && w.Detail.Contains("nima knjižnice"));
+        Assert.Contains(Warnings(i), w => w.Check == "IPJ Project.ipj" && w.Detail.Contains("Application Options"));
         Assert.True(i.CanCreateProjects); // opozorila ne preprečijo uporabe
+    }
+
+    [Fact]
+    public void Separate_ipj_per_kind_is_still_supported()
+    {
+        using var t = new TestFolder();
+        CreateTemplate(t, Manifest.Replace("\"Customer\": \"02_CAD/Project.ipj\"", "\"Customer\": \"02_CAD/Project_CUS.ipj\""));
+        WriteIpj(t, "Project_CUS.ipj", Ipj(("Workspace", "Workspace", ".")));
+        var i = Inspect(t, NewDb(t));
+        Assert.Empty(Errors(i));
+        var tpl = i.Template!;
+
+        var cus = tpl.BuildCopyPlan(ProjectKind.Customer, Rules.Format(ProjectKind.Customer, "30", 1), "30_0001-X").Where(p => p.Target.EndsWith(".ipj")).ToList();
+        var dev = tpl.BuildCopyPlan(ProjectKind.Development, Rules.Format(ProjectKind.Development, "30", 1), "R30_0001-X").Where(p => p.Target.EndsWith(".ipj")).ToList();
+        Assert.Equal("02_CAD/Project_CUS.ipj", Assert.Single(cus).Source);
+        Assert.Equal("02_CAD/Project.ipj", Assert.Single(dev).Source);
     }
 
     [Fact]
@@ -241,8 +251,8 @@ public class ProjectTemplateTests
     {
         using var t = new TestFolder();
         CreateTemplate(t);
-        File.WriteAllText(TemplateDir(t, "02_CAD", "Project_DEV.ipj"), "to ni xml");
-        Assert.Contains(Errors(Inspect(t, NewDb(t))), e => e.Check == "IPJ Development");
+        File.WriteAllText(TemplateDir(t, "02_CAD", "Project.ipj"), "to ni xml");
+        Assert.Contains(Errors(Inspect(t, NewDb(t))), e => e.Check == "IPJ Project.ipj");
     }
 
     [Fact]

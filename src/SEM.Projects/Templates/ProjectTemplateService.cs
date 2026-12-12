@@ -35,7 +35,6 @@ public sealed record TemplateInspection(
 public sealed class ProjectTemplateService(PathResolver paths, ProjectTemplateRepository? repository = null, TimeProvider? time = null)
 {
     public const string TemplateRootKey = "ProjectTemplateRoot";
-    public const string MasterModelsRootKey = "MasterModelsRoot";
 
     private readonly ProjectTemplateRepository _repository = repository ?? new ProjectTemplateRepository();
 
@@ -110,19 +109,17 @@ public sealed class ProjectTemplateService(PathResolver paths, ProjectTemplateRe
     }
 
     /// <summary>
-    /// IPJ v predlogi (D27): Workspace '.', brez absolutnih poti, knjižnica relativno na MasterModelsRoot
-    /// glede na mesto, kjer bo IPJ v novem projektu (razvojni projekti so en nivo globlje).
+    /// IPJ v predlogi (D27): Workspace '.', brez absolutnih poti in brez knjižnic –
+    /// poti do knjižnic so nastavljene v Inventorju (Application Options), ne v projektu.
+    /// Ista datoteka je lahko predloga za obe vrsti projekta; preveri se enkrat.
     /// </summary>
-    private List<DiagnosticItem> CheckIpjFiles(ProjectTemplate template)
+    private static List<DiagnosticItem> CheckIpjFiles(ProjectTemplate template)
     {
         var result = new List<DiagnosticItem>();
-        string? masterModels = null;
-        try { masterModels = paths.ResolveKey(MasterModelsRootKey); } catch (PathResolutionException) { }
-
-        foreach (var kind in Enum.GetValues<ProjectKind>())
+        foreach (var group in template.Manifest.Ipj.GroupBy(p => p.Value.Replace('\\', '/'), StringComparer.OrdinalIgnoreCase))
         {
-            var rel = template.Manifest.Ipj[kind.ToString()];
-            var check = $"IPJ {kind}";
+            var rel = group.Key;
+            var check = $"IPJ {Path.GetFileName(rel)}";
             IReadOnlyList<IpjPath> ipjPaths;
             try { ipjPaths = IpjInspector.ReadPaths(Path.Combine(template.Root, PathResolver.ToNative(rel))); }
             catch (Exception ex) when (ex is InvalidDataException or IOException)
@@ -136,37 +133,12 @@ public sealed class ProjectTemplateService(PathResolver paths, ProjectTemplateRe
 
             var workspace = ipjPaths.FirstOrDefault(p => p.PathType.Equals("Workspace", StringComparison.OrdinalIgnoreCase));
             result.Add(workspace?.Path == "."
-                ? new(DiagnosticSeverity.Ok, check, "Workspace = '.'")
+                ? new(DiagnosticSeverity.Ok, check, $"Workspace = '.' (za: {string.Join(", ", group.Select(p => p.Key))})")
                 : new(DiagnosticSeverity.Warning, check, $"Workspace naj bo '.' (je »{workspace?.Path ?? "ni določen"}«)."));
 
-            var libraries = ipjPaths.Where(p => p.PathType.Equals("Library", StringComparison.OrdinalIgnoreCase)).ToList();
-            if (libraries.Count == 0)
-            {
-                result.Add(new(DiagnosticSeverity.Warning, check, "IPJ nima knjižnice (Library) 01_Master_modeli (D27)."));
-                continue;
-            }
-            if (masterModels is null) continue;
-
-            // Kam bo kazala knjižnica iz bodočega projekta: <mapa projektov vrste>\<projekt>\<mapa IPJ>.
-            string ipjDir;
-            try
-            {
-                var projectDir = Path.Combine(paths.ResolveKey(kind.ProjectsRootKey(), new Dictionary<string, string> { ["GroupFolder"] = "GG_SKUPINA" }), "PROJEKT");
-                var parent = Path.GetDirectoryName(PathResolver.ToNative(rel)) ?? "";
-                ipjDir = Path.Combine(projectDir, parent);
-            }
-            catch (PathResolutionException ex)
-            {
-                result.Add(new(DiagnosticSeverity.Error, check, ex.Message));
-                continue;
-            }
-            foreach (var lib in libraries.Where(l => !Path.IsPathRooted(PathResolver.ToNative(l.Path))))
-            {
-                var target = PathResolver.Normalize(Path.Combine(ipjDir, PathResolver.ToNative(lib.Path)));
-                result.Add(string.Equals(target, masterModels, PathResolver.PathComparison)
-                    ? new(DiagnosticSeverity.Ok, check, $"Knjižnica »{lib.Name}« ({lib.Path}) → {MasterModelsRootKey}")
-                    : new(DiagnosticSeverity.Warning, check, $"Knjižnica »{lib.Name}« ({lib.Path}) v novem projektu ne bo kazala na 01_Master_modeli, ampak na {target}."));
-            }
+            foreach (var lib in ipjPaths.Where(p => p.PathType.Equals("Library", StringComparison.OrdinalIgnoreCase)))
+                result.Add(new(DiagnosticSeverity.Warning, check,
+                    $"IPJ vsebuje knjižnico »{lib.Name}« ({lib.Path}). Knjižnice se nastavljajo v Inventorju (Application Options), ne v projektu (D27)."));
         }
         return result;
     }

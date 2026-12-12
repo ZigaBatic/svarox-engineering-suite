@@ -10,10 +10,11 @@
     "Customer": [ "06_Porocila" ]
   },
 
-  // Predložni IPJ po vrsti projekta (D27); kopira se kot <ime mape projekta>.ipj, drugi se ne kopira.
+  // Predložni IPJ po vrsti projekta (D27); kopira se kot <ime mape projekta>.ipj.
+  // En IPJ za obe vrsti (brez knjižnic – te so v Inventorju, Application Options). Ločen IPJ po vrsti je mogoč.
   "Ipj": {
-    "Development": "02_CAD/Project_DEV.ipj",
-    "Customer": "02_CAD/Project_CUS.ipj"
+    "Development": "02_CAD/Project.ipj",
+    "Customer": "02_CAD/Project.ipj"
   },
 
   // Preimenovanje ob kopiranju; žetona {ProjectNumber} (npr. 30_0001) in {ProjectFolder} (npr. 30_0001-Zicna_tovarna).

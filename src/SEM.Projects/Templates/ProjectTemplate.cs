@@ -120,15 +120,17 @@ public sealed class ProjectTemplate
         foreach (var d in _directories.Where(d => AppliesTo(d, kind)).OrderBy(d => d.Count(c => c == '/')).ThenBy(d => d, StringComparer.Ordinal))
             plan.Add(new(d, d, true));
 
-        var ipjByPath = Manifest.Ipj.ToDictionary(p => Canonical(p.Value), p => ParseKind(p.Key), StringComparer.OrdinalIgnoreCase);
+        // Ista IPJ je lahko predloga za obe vrsti (D27); kopira se, če je določena za vrsto tega projekta.
+        var ipjByPath = Manifest.Ipj.GroupBy(p => Canonical(p.Value), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Select(p => ParseKind(p.Key)).ToHashSet(), StringComparer.OrdinalIgnoreCase);
         var renames = Manifest.Rename.ToDictionary(p => Canonical(p.Key), p => p.Value, StringComparer.OrdinalIgnoreCase);
 
         foreach (var f in _files.Where(f => AppliesTo(f, kind)))
         {
             var target = f;
-            if (ipjByPath.TryGetValue(f, out var ipjKind))
+            if (ipjByPath.TryGetValue(f, out var ipjKinds))
             {
-                if (ipjKind != kind) continue;
+                if (!ipjKinds.Contains(kind)) continue;
                 target = Combine(Parent(f), projectFolderName + ".ipj");
             }
             else if (renames.TryGetValue(f, out var newName))
