@@ -46,6 +46,9 @@
     "FirstNumber": 1
   },
   "Company": { "Ncage": null },
+  "CadProperties": {
+    "RequiredCustom": [ "Description_SLO", "Description_ENG", "Postopek_izdelave", "ERP_koda", "Gabariti", "Brez_risbe" ]
+  },
   "Validation": {
     "RequiredFolders": [
       "ProjectsRoot", "LibraryRoot", "MasterModelsRoot", "InventorTemplatesRoot", "ExternalRulesRoot",

@@ -6,6 +6,7 @@ using SEM.Core;
 using SEM.Core.Paths;
 using SEM.Database;
 using SEM.Logging;
+using SEM.Projects.Documents;
 
 namespace SEM.Inventor.AddIn;
 
@@ -128,6 +129,86 @@ internal static class Commands
         });
         Dialogs.Info($"Projekt {name} je aktiven.\n\n{plan.IpjFile}");
     }
+
+    /// <summary>03c: pregled aktivnega dokumenta – lokacija, Model States, material, iProperties (samo branje, D30).</summary>
+    public static void ShowDocument(AddInContext context)
+    {
+        var inv = context.Inventor;
+        var doc = inv.ActiveEditDocument ?? inv.ActiveDocument;
+        if (doc is null)
+        {
+            Dialogs.Info("Ni odprtega dokumenta.");
+            return;
+        }
+
+        context.ReloadConfiguration();
+        using var op = context.Logger.BeginOperation(Module, "ShowDocument", document: doc.FullFileName);
+        var snapshot = DocumentReader.Read(doc);
+        var r = new Report();
+        r.Raw($"{doc.DisplayName}   {DateTime.Now:dd. MM. yyyy HH:mm}");
+        if (inv.ActiveDocument is { } top && !ReferenceEquals(top, doc) && top.FullFileName != doc.FullFileName)
+            r.Raw($"(urejanje na mestu v sestavu {top.DisplayName})");
+
+        r.Section("Dokument");
+        r.Info("Vrsta", KindName(snapshot.Kind));
+        r.Info("Datoteka", snapshot.FullFileName ?? "ni shranjen");
+        if (snapshot.Dirty) r.Info("Spremembe", "neshranjene spremembe");
+        if (snapshot.Material is not null) r.Info("Material", snapshot.Material);
+        if (snapshot.ModelStates.Count > 0)
+            r.Info("Model State", $"{snapshot.ActiveModelState} (vseh: {snapshot.ModelStates.Count}: {string.Join(", ", snapshot.ModelStates)})");
+
+        r.Section("Preverjanje");
+        var probe = DatabaseProbe.Probe(context.DatabaseFile);
+        var required = context.Configuration.GetStringList(CadDocumentInspector.RequiredCustomKey);
+        if (probe.Ok)
+        {
+            var inspector = new CadDocumentInspector(context.Paths, context.ProjectService(), required);
+            foreach (var c in inspector.Analyze(snapshot, ActiveIpj(inv)).Checks)
+                Add(r, c);
+        }
+        else r.Warn("Register", $"ni dosegljiv – {probe.Error}");
+
+        r.Section("iProperties – Project / Summary");
+        foreach (var name in new[] { "Part Number", "Description", "Stock Number", "Vendor", "Project", "Designer" })
+            r.Info(name, snapshot.Get(CadDocumentSnapshot.DesignTracking, name));
+        r.Info("Revision Number", snapshot.Get(CadDocumentSnapshot.Summary, "Revision Number"));
+
+        r.Section("iProperties – Custom");
+        var custom = snapshot.Properties.Where(p => p.Set == CadDocumentSnapshot.Custom).ToList();
+        foreach (var name in required)
+        {
+            if (snapshot.Has(CadDocumentSnapshot.Custom, name)) r.Info(name, snapshot.Get(CadDocumentSnapshot.Custom, name));
+            else if (snapshot.IsModel) r.Info(name, "— manjka");
+        }
+        foreach (var p in custom.Where(p => !required.Contains(p.Name, StringComparer.OrdinalIgnoreCase)).OrderBy(p => p.Name))
+            r.Info(p.Name, p.Value);
+
+        r.Raw("");
+        r.Raw($"Opozoril: {r.Warnings}, napak: {r.Errors}. Samo branje – dokument ni bil spremenjen.");
+        op.Complete($"{KindName(snapshot.Kind)}, opozoril {r.Warnings}.");
+        Dialogs.ShowText("SVAROX – Dokument", r.Text, inv.MainFrameHWND);
+    }
+
+    private static void Add(Report r, SEM.Core.Diagnostics.DiagnosticItem c)
+    {
+        switch (c.Severity)
+        {
+            case SEM.Core.Diagnostics.DiagnosticSeverity.Ok: r.Ok(c.Check, c.Detail); break;
+            case SEM.Core.Diagnostics.DiagnosticSeverity.Warning: r.Warn(c.Check, c.Detail); break;
+            default: r.Error(c.Check, c.Detail); break;
+        }
+    }
+
+    private static string KindName(CadDocumentKind kind) => kind switch
+    {
+        CadDocumentKind.Part => "kos (IPT)",
+        CadDocumentKind.SheetMetal => "kos – Sheet Metal (IPT)",
+        CadDocumentKind.Assembly => "sestav (IAM)",
+        CadDocumentKind.Weldment => "sestav – Weldment (IAM)",
+        CadDocumentKind.Drawing => "risba (IDW)",
+        CadDocumentKind.Presentation => "predstavitev (IPN)",
+        _ => "drugo",
+    };
 
     private static string? ActiveIpj(global::Inventor.Application inv)
     {

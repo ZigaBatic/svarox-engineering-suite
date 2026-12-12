@@ -55,7 +55,8 @@ Vrednosti so iz inventure 12. 12. 2026 (`Inventura_2026-12-12`).
   },
   "Revisions": { "FirstRevision": 1, "Format": "Numeric", "NewRevisionNewErpNumber": true },
   "Erp": { "NumberPattern": "{Seq:000000}", "Source": "EngineeringManager", "Target": "e-racuni", "Sync": "ExportFile", "ExportFormat": "xlsx", "ExportSchedule": "Weekly", "ExportFolder": null, "FirstNumber": 1 },
-  "Company": { "Ncage": null }
+  "Company": { "Ncage": null },
+  "CadProperties": { "RequiredCustom": [ "Description_SLO", "Description_ENG", "Postopek_izdelave", "ERP_koda", "Gabariti", "Brez_risbe" ] }
 }
 ```
 
@@ -64,6 +65,9 @@ Opombe:
 - `ProjectFolderPattern`: `{Title}` = naziv stranke pri strankinem projektu, kratek naziv pri razvojnem (D13, ločilo vezaj); zapis naziva po D25, največ `FolderTitleMaxLength` znakov. `SequenceScope: GroupAndType` = ločen števec za razvojne (`R30_…`) in strankine (`30_…`) projekte v vsaki skupini (O-2). `TypePrefix` = predpona po vrsti projekta (D1).
 - `StorageRoot` danes kaže v Dropbox; SRS 2 zahteva delovanje brez Dropboxa – program Dropboxa ne potrebuje, uporabnik lahko izbere katerokoli lokalno ali UNC pot.
 - `PartNumberMaxLevels: null` = globina še ni določena (O-1); program jo bere iz konfiguracije, zato odločitev po prvem projektu ne zahteva spremembe kode.
+
+## CadProperties (faza 03c)
+`CadProperties.RequiredCustom` – custom iProperties, ki jih ima vsak kos/sestav iz predloge SVAROX (postavi jih iLogic pravilo `Pripravi_predlogo`). Add-In (gumb »Dokument«) opozori, če katera manjka. `Machined`/`Assembly` je vrednost polja `Postopek_izdelave`, ne samostojna iProperty. Revision Number je v Summary (privzeto `1`).
 
 ## Validation (faza 01)
 `Validation.RequiredFolders`, `Validation.OptionalFolders`, `Validation.RequiredFiles` – seznami za okno Diagnostika (predloge, `SVAROX_Materials.adsklib`). V `default.json` je `StorageRoot` prazen (null): ob prvem zagonu ga izbere uporabnik.

@@ -14,7 +14,9 @@ internal static class Icons
 {
     public const char Diagnostics = '\uE9D9'; // Diagnostic
     public const char OpenFolder = '\uE838';  // FolderOpen
+    public const char Document = '\uE8A5';    // Document
 
+    public static readonly Color Blue = Color.FromArgb(0, 99, 177);
     public static readonly Color Green = Color.FromArgb(16, 124, 16);
     public static readonly Color Gold = Color.FromArgb(201, 164, 93); // #C9A45D iz logotipa
 
