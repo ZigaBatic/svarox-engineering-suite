@@ -45,7 +45,7 @@ Ena predloga z manifestom `template.json` (D26); naziv v imenu mape po D25, loč
 Razvojni projekt (inventura: obstoječa predloga ima v 03_Podatki dve podmapi):
 ```text
 01_Razvojni projekti\30_12_7x99\R30_0001-<naziv>\
-├── 01_Projektno vodenje\
+├── 01_Projektno_vodenje\
 ├── 02_CAD\
 │   └── R30_0001-<naziv>.ipj           (ime IPJ = ime mape projekta, D13; kopija predložnega IPJ, D27)
 ├── 03_Podatki\
@@ -59,7 +59,7 @@ Strankin projekt (`30_12_7x99\30_0001-<stranka>\`): enako + `06_Porocila\01_Draf
 
 V `03_Podatki\01_Vhodni_podatki` se iz predloge kopira `<številka>_Opis_projekta.docx` (D26).
 
-Imena map so poenotena (potrjeno v fazi 02): `01_Projektno vodenje`, `01_Vhodni_podatki`, `02_Izhodni_podatki` (prej v inventuri `01_Projektno Vodenje`, `01_Vhodni Podatki`).
+Imena map so poenotena (potrjeno v fazi 02): `01_Projektno_vodenje`, `01_Vhodni_podatki`, `02_Izhodni_podatki` (prej v inventuri `01_Projektno Vodenje`, `01_Vhodni Podatki`; podčrtaj namesto presledka potrdil uporabnik 12. 12. 2026, velja pred SRS §13).
 
 ## CAD v 02_CAD
 - Vse IPT/IAM/IDW v `02_CAD` (SRS 13). Plosko (dogovor 3. 12.) – obstoječi 30_12_7x99 ima podmape (01_CAD, 02_Orodja za zvijanje) → ostane, dokler ga uporabnik ne umesti.

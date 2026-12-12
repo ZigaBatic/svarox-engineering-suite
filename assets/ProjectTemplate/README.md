@@ -9,7 +9,7 @@ Pripravi jih ročno (npr. kopija `01_Projekti\00_Struktura projekta template` s 
 ```text
 06_Projektna_predloga\
 ├── template.json                      (iz tega repozitorija: assets\ProjectTemplate\template.json)
-├── 01_Projektno vodenje\
+├── 01_Projektno_vodenje\
 ├── 02_CAD\
 │   └── Project.ipj                    (za razvojne in strankine projekte)
 ├── 03_Podatki\

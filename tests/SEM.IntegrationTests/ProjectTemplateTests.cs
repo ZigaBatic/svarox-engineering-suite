@@ -44,7 +44,7 @@ public class ProjectTemplateTests
     private static void CreateTemplate(TestFolder t, string? manifest = Manifest)
     {
         t.CreateSvaroxStructure();
-        foreach (var d in new[] { "01_Projektno vodenje", "02_CAD", "03_Podatki/01_Vhodni_podatki", "03_Podatki/02_Izhodni_podatki",
+        foreach (var d in new[] { "01_Projektno_vodenje", "02_CAD", "03_Podatki/01_Vhodni_podatki", "03_Podatki/02_Izhodni_podatki",
                      "04_Izracuni", "05_Kvaliteta", "06_Porocila/01_Draft", "06_Porocila/02_Released", "06_Porocila/99_Arhiv", "99_Arhiv",
                      "02_CAD/OldVersions" })
             Directory.CreateDirectory(TemplateDir(t, d));
