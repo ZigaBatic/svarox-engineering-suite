@@ -2,8 +2,10 @@ using System.Collections.ObjectModel;
 using System.Windows;
 using CommunityToolkit.Mvvm.Input;
 using SEM.Core.Configuration;
+using SEM.Core.Ipc;
 using SEM.Database;
 using SEM.Domain.Projects;
+using SEM.Logging;
 using SEM.Projects;
 
 namespace SEM.App.ViewModels;
@@ -51,6 +53,7 @@ public sealed class ProjectsViewModel : PageViewModel
         OpenFolderCommand = new RelayCommand(OpenFolder, () => Selected is not null);
         PreviewRenameCommand = new RelayCommand(PreviewRename, () => Selected is not null);
         RenameCommand = new RelayCommand(Rename, () => CanRename);
+        OpenInInventorCommand = new AsyncRelayCommand(OpenInInventor, () => Selected is not null && !IsBusy);
     }
 
     public ObservableCollection<ProjectItem> Items { get; } = [];
@@ -67,6 +70,14 @@ public sealed class ProjectsViewModel : PageViewModel
     public IRelayCommand OpenFolderCommand { get; }
     public IRelayCommand PreviewRenameCommand { get; }
     public IRelayCommand RenameCommand { get; }
+    public IAsyncRelayCommand OpenInInventorCommand { get; }
+
+    private bool _isBusy;
+    public bool IsBusy
+    {
+        get => _isBusy;
+        private set { if (SetProperty(ref _isBusy, value)) OpenInInventorCommand.NotifyCanExecuteChanged(); }
+    }
 
     public string Search { get => _search; set { if (SetProperty(ref _search, value)) ApplyFilter(); } }
     public FilterOption? GroupFilter { get => _groupFilter; set { if (SetProperty(ref _groupFilter, value)) ApplyFilter(); } }
@@ -88,6 +99,7 @@ public sealed class ProjectsViewModel : PageViewModel
             SaveCustomerCommand.NotifyCanExecuteChanged();
             OpenFolderCommand.NotifyCanExecuteChanged();
             PreviewRenameCommand.NotifyCanExecuteChanged();
+            OpenInInventorCommand.NotifyCanExecuteChanged();
         }
     }
 
@@ -241,6 +253,74 @@ public sealed class ProjectsViewModel : PageViewModel
         var folder = Service().ProjectFolder(Selected!.Row);
         if (folder is not null && System.IO.Directory.Exists(folder)) SettingsViewModel.OpenFolder(folder);
         else Message = $"Mapa projekta ne obstaja: {folder ?? "(ni zapisana)"}";
+    }
+
+    /// <summary>
+    /// 03e (D31): zahteva Add-Inu v Inventorju, da aktivira projekt (preverjanje IPJ, zaprti dokumenti, Audit).
+    /// Aplikacija Inventorja ne referencira in ga ne zaganja.
+    /// </summary>
+    private async Task OpenInInventor()
+    {
+        var p = Selected!.Row;
+        IsBusy = true;
+        Message = $"{p.ProjectNumber}: pošiljam zahtevo Inventorju …";
+        try
+        {
+            var pipe = LocalPipe.InventorPipeName(_s.User.Account);
+            var response = await LocalPipe.SendAsync(pipe, new PipeRequest(PipeCommands.ActivateProject, p.ProjectID),
+                TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(60));
+            if (response is null)
+            {
+                Message = "Inventor ne teče ali Add-In SVAROX ni naložen. Zaženi Inventor 2027 in poskusi znova.";
+                return;
+            }
+            if (response.Status == PipeStatus.NeedsConfirmation)
+            {
+                if (MessageBox.Show(response.Message, "Odpri v Inventorju", MessageBoxButton.YesNo, MessageBoxImage.Warning,
+                        MessageBoxResult.No) != MessageBoxResult.Yes)
+                {
+                    Message = $"{p.ProjectNumber}: aktivacija preklicana.";
+                    return;
+                }
+                response = await LocalPipe.SendAsync(pipe, new PipeRequest(PipeCommands.ActivateProject, p.ProjectID, Force: true),
+                    TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(60));
+                if (response is null)
+                {
+                    Message = "Inventor se ni odzval.";
+                    return;
+                }
+            }
+            Message = response.Message.Replace("\n\n", " ").Replace("\n", " ");
+            if (response.Status != PipeStatus.Ok)
+                MessageBox.Show(response.Message, "Odpri v Inventorju", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or TimeoutException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            _s.Logger.Error(AppServices.Module, "OpenInInventor", ex.Message, ex);
+            Message = $"Povezava z Inventorjem ni uspela: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>Prikaže projekt (zahteva iz Inventorja ali argument --project): ponastavi filtre in ga izbere.</summary>
+    public void ShowProject(string? projectId)
+    {
+        _search = "";
+        OnPropertyChanged(nameof(Search));
+        if (GroupFilters.Count > 0)
+        {
+            _groupFilter = GroupFilters[0]; _typeFilter = TypeFilters[0]; _statusFilter = StatusFilters[0];
+            OnPropertyChanged(nameof(GroupFilter)); OnPropertyChanged(nameof(TypeFilter)); OnPropertyChanged(nameof(StatusFilter));
+        }
+        Load();
+        if (projectId is not null)
+        {
+            Selected = Items.FirstOrDefault(i => i.Row.ProjectID == projectId);
+            if (Selected is null) Message = "Aktivni projekt Inventorja ni v registru.";
+        }
     }
 
     private void ResetRename()

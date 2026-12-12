@@ -22,9 +22,11 @@ public abstract class PageViewModel(string title) : ObservableObject
 public sealed class MainViewModel : ObservableObject
 {
     private PageViewModel _selectedPage;
+    private readonly AppServices _services;
 
     public MainViewModel(AppServices services)
     {
+        _services = services;
         Overview = new OverviewViewModel(services);
         Settings = new SettingsViewModel(services);
         Projects = new ProjectsViewModel(services);
@@ -49,6 +51,15 @@ public sealed class MainViewModel : ObservableObject
     public DiagnosticsViewModel Diagnostics { get; }
     public LogViewModel Log { get; }
     public ObservableCollection<PageViewModel> Pages { get; }
+
+    /// <summary>Stran Projekti z izbranim projektom (03e: gumb v Inventorju, argument --project).</summary>
+    public void ShowProject(string? projectId)
+    {
+        if (string.IsNullOrWhiteSpace(_services.Configuration.StorageRoot)) return; // brez osnovne lokacije ostane Nastavitve
+        _selectedPage = Projects;
+        OnPropertyChanged(nameof(SelectedPage));
+        Projects.ShowProject(projectId);
+    }
 
     public PageViewModel SelectedPage
     {

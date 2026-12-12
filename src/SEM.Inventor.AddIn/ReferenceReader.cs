@@ -9,7 +9,7 @@ namespace SEM.Inventor.AddIn;
 /// Reference odprtega dokumenta (03d, samo branje): vse datoteke prek File.ReferencedFileDescriptors (rekurzivno,
 /// tudi manjkajoče), pojavitve in drevo prek ComponentOccurrences (samo sestav).
 /// </summary>
-internal static class ReferenceReader
+internal static partial class ReferenceReader
 {
     private const int MaxTreeLines = 1500;
 
@@ -59,8 +59,18 @@ internal static class ReferenceReader
         }
     }
 
-    private static void Walk(System.Collections.IEnumerable occs, int depth, Dictionary<string, int> counts, StringBuilder tree, ref int lines)
+    private sealed record Occ(ComponentOccurrence Item, string File, bool Missing, bool Suppressed, string? State)
     {
+        public string Key => $"{File}|{Missing}|{Suppressed}|{State}";
+    }
+
+    /// <summary>
+    /// Pojavitve se štejejo vse; v drevesu se enake komponente na isti ravni (ista datoteka, Model State, izključenost)
+    /// združijo v eno vrstico »ime ×n«, poddrevo pa se izpiše enkrat.
+    /// </summary>
+    private static void Walk(System.Collections.IEnumerable occs, int depth, Dictionary<string, int> counts, StringBuilder? tree, ref int lines)
+    {
+        var items = new List<Occ>();
         foreach (ComponentOccurrence occ in occs)
         {
             string file;
@@ -72,26 +82,42 @@ internal static class ReferenceReader
                 file = dd.ReferencedFileDescriptor.FullFileName;
             }
             catch (COMException) { file = "?"; missing = true; }
+            string? state = null;
+            try { state = occ.ActiveModelState; } catch (COMException) { }
+            items.Add(new Occ(occ, file, missing, occ.Suppressed, state));
+        }
 
-            counts[file] = counts.GetValueOrDefault(file) + 1;
-            if (lines < MaxTreeLines)
+        foreach (var group in items.GroupBy(o => o.Key))
+        {
+            var first = group.First();
+            if (tree is not null && lines < MaxTreeLines)
             {
-                var flags = (occ.Suppressed ? " [izključen]" : "") + (missing ? " [MANJKA]" : "");
-                string? state = null;
-                try { state = occ.ActiveModelState; } catch (COMException) { }
-                tree.Append(' ', depth * 2).Append(occ.Name)
-                    .Append(state is { Length: > 0 } && state != "[Primary]" ? $"  ⟨{state}⟩" : "")
-                    .Append(flags).AppendLine();
+                var name = TrailingIndex().Replace(first.Item.Name, "");
+                tree.Append(' ', depth * 2).Append(name)
+                    .Append(group.Count() > 1 ? $" ×{group.Count()}" : "")
+                    .Append(first.State is { Length: > 0 } st && st != "[Primary]" ? $"  ⟨{st}⟩" : "")
+                    .Append(first.Suppressed ? " [izključen]" : "")
+                    .Append(first.Missing ? " [MANJKA]" : "")
+                    .AppendLine();
                 lines++;
             }
-            if (!occ.Suppressed && !missing && occ.DefinitionDocumentType == DocumentTypeEnum.kAssemblyDocumentObject)
+
+            var printed = false;
+            foreach (var o in group)
             {
+                counts[o.File] = counts.GetValueOrDefault(o.File) + 1;
+                if (o.Suppressed || o.Missing || o.Item.DefinitionDocumentType != DocumentTypeEnum.kAssemblyDocumentObject) continue;
                 ComponentOccurrencesEnumerator? subs = null;
-                try { subs = occ.SubOccurrences; } catch (COMException) { }
-                if (subs is not null) Walk(subs, depth + 1, counts, tree, ref lines);
+                try { subs = o.Item.SubOccurrences; } catch (COMException) { }
+                if (subs is null) continue;
+                Walk(subs, depth + 1, counts, printed ? null : tree, ref lines);
+                printed = true;
             }
         }
     }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@":\d+$")]
+    private static partial System.Text.RegularExpressions.Regex TrailingIndex();
 
     private static bool IsContentCenter(Document? d)
     {

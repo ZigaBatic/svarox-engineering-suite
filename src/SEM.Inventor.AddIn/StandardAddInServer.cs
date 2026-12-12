@@ -17,6 +17,7 @@ public sealed class StandardAddInServer : ApplicationAddInServer
     private global::Inventor.Application? _inventor;
     private AddInContext? _context;
     private SvaroxRibbon? _ribbon;
+    private PipeHost? _pipe;
 
     public void Activate(ApplicationAddInSite addInSiteObject, bool firstTime)
     {
@@ -26,6 +27,7 @@ public sealed class StandardAddInServer : ApplicationAddInServer
             _context = AddInContext.Start(_inventor);
             _ribbon = new SvaroxRibbon(_inventor, _context);
             _ribbon.Create();
+            _pipe = new PipeHost(_context);
             _context.Logger.Info(Module, "Activate",
                 $"Add-In aktiviran (Inventor {_inventor.SoftwareVersion.DisplayVersion}, firstTime={firstTime}).");
         }
@@ -39,6 +41,7 @@ public sealed class StandardAddInServer : ApplicationAddInServer
     {
         try
         {
+            _pipe?.Dispose();
             _ribbon?.Dispose();
             _context?.Logger.Info(Module, "Deactivate", "Add-In deaktiviran.");
         }
@@ -48,6 +51,7 @@ public sealed class StandardAddInServer : ApplicationAddInServer
         }
         finally
         {
+            _pipe = null;
             _ribbon = null;
             _context = null;
             if (_inventor is not null)

@@ -4,6 +4,7 @@ using System.Runtime.Loader;
 using System.Text;
 using DocumentTypeEnum = Inventor.DocumentTypeEnum;
 using SEM.Core;
+using SEM.Core.Ipc;
 using SEM.Core.Paths;
 using SEM.Database;
 using SEM.Logging;
@@ -24,15 +25,31 @@ internal static class Commands
 
     private const int SW_RESTORE = 9;
 
+    /// <summary>
+    /// Engineering Manager na aktivnem projektu (03e): če teče, mu prek pipe-a pošlje projekt in prikaže okno;
+    /// sicer ga zažene z argumentom <c>--project &lt;ProjectID&gt;</c>.
+    /// </summary>
     public static void LaunchApplication(AddInContext context)
     {
+        string? projectId = null;
+        try
+        {
+            context.ReloadConfiguration();
+            if (DatabaseProbe.Probe(context.DatabaseFile).Ok)
+                projectId = context.ProjectService().FindByIpj(ActiveIpj(context.Inventor))?.ProjectID;
+        }
+        catch (Exception ex) { context.Logger.Warning(Module, "LaunchApplication", $"Aktivni projekt ni določen: {ex.Message}"); }
+
         var running = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(AddInContext.ApplicationExeName))
             .FirstOrDefault(p => p.MainWindowHandle != IntPtr.Zero);
         if (running is not null)
         {
+            var response = Task.Run(() => LocalPipe.SendAsync(LocalPipe.ApplicationPipeName(context.User.Account),
+                new PipeRequest(PipeCommands.ShowProject, projectId), TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5))).GetAwaiter().GetResult();
             ShowWindow(running.MainWindowHandle, SW_RESTORE);
             SetForegroundWindow(running.MainWindowHandle);
-            context.Logger.Info(Module, "LaunchApplication", "Engineering Manager že teče – okno prikazano.");
+            context.Logger.Info(Module, "LaunchApplication",
+                $"Engineering Manager že teče – okno prikazano, projekt {projectId ?? "–"} ({response?.Status ?? "brez odgovora"}).");
             return;
         }
 
@@ -46,8 +63,14 @@ internal static class Commands
             return;
         }
 
-        Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe)! });
-        context.Logger.Info(Module, "LaunchApplication", $"Zagnan {exe}.");
+        var start = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe)! };
+        if (projectId is not null)
+        {
+            start.ArgumentList.Add("--project");
+            start.ArgumentList.Add(projectId);
+        }
+        Process.Start(start);
+        context.Logger.Info(Module, "LaunchApplication", $"Zagnan {exe} (projekt {projectId ?? "–"}).");
     }
 
     /// <summary>
@@ -78,36 +101,49 @@ internal static class Commands
         }
         if (selected is null) return;
 
-        var plan = service.Prepare(selected.ProjectID);
-        if (plan is null)
-        {
-            Dialogs.Warning($"Projekt {selected.ProjectNumber} ni več v registru.");
-            return;
-        }
+        var result = ActivateProject(context, selected.ProjectID, force: false, source: "Ribbon");
+        if (result.Status == PipeStatus.NeedsConfirmation && Dialogs.Confirm(result.Message))
+            result = ActivateProject(context, selected.ProjectID, force: true, source: "Ribbon");
+        if (result.Status == PipeStatus.Ok) Dialogs.Info(result.Message);
+        else if (result.Status != PipeStatus.NeedsConfirmation) Dialogs.Warning(result.Message);
+    }
+
+    /// <summary>
+    /// Aktivacija projekta (03b/03e) – skupna za gumb in zahtevo iz aplikacije (D31). Brez oken:
+    /// opozorila IPJ vrne kot CONFIRM (klicatelj vpraša uporabnika in ponovi s <paramref name="force"/>).
+    /// Ob odprtih dokumentih BLOCKED – dokumentov nikoli ne zapira.
+    /// </summary>
+    public static PipeResponse ActivateProject(AddInContext context, string projectId, bool force, string source)
+    {
+        context.ReloadConfiguration();
+        var probe = DatabaseProbe.Probe(context.DatabaseFile);
+        if (!probe.Ok) return new(PipeStatus.Error, $"Register projektov ni dosegljiv. {probe.Error}");
+
+        var inv = context.Inventor;
+        var plan = context.ProjectService().Prepare(projectId);
+        if (plan is null) return new(PipeStatus.Error, "Projekt ni v registru.");
+
         var name = $"{plan.Project.ProjectNumber} – {plan.Project.Title}";
         if (!plan.CanOpen)
         {
             context.Logger.Warning(Module, "OpenProject", $"{name}: {string.Join(" | ", plan.Errors.Select(e => e.Detail))}");
-            Dialogs.Warning($"Projekta {name} ni mogoče odpreti:\n\n• " + string.Join("\n• ", plan.Errors.Select(e => e.Detail)));
-            return;
+            return new(PipeStatus.Blocked, $"Projekta {name} ni mogoče odpreti:\n\n• " + string.Join("\n• ", plan.Errors.Select(e => e.Detail)));
         }
         var warnings = plan.Warnings.ToList();
-        if (warnings.Count > 0 && !Dialogs.Confirm(
-                $"IPJ projekta {name} ima opozorila:\n\n• " + string.Join("\n• ", warnings.Select(w => w.Detail)) + "\n\nVseeno aktiviram?"))
-            return;
+        if (warnings.Count > 0 && !force)
+            return new(PipeStatus.NeedsConfirmation,
+                $"IPJ projekta {name} ima opozorila:\n\n• " + string.Join("\n• ", warnings.Select(w => w.Detail)) + "\n\nVseeno aktiviram?");
 
-        if (active?.ProjectID == plan.Project.ProjectID || (activeIpj is not null && SamePath(activeIpj, plan.IpjFile!)))
-        {
-            Dialogs.Info($"Projekt {name} je že aktiven.");
-            return;
-        }
+        var activeIpj = ActiveIpj(inv);
+        if (activeIpj is not null && SamePath(activeIpj, plan.IpjFile!))
+            return new(PipeStatus.Ok, $"Projekt {name} je že aktiven v Inventorju.");
 
         var open = inv.Documents.Count;
         if (open > 0)
         {
             context.Logger.Info(Module, "OpenProject", $"{name}: ustavljeno – odprtih dokumentov {open}.");
-            Dialogs.Warning($"V Inventorju je odprtih dokumentov: {open}.\n\nZapri vse dokumente in ponovno izberi »Odpri projekt«.\n(Add-In dokumentov ne zapira sam.)");
-            return;
+            return new(PipeStatus.Blocked,
+                $"V Inventorju je odprtih dokumentov: {open}.\n\nZapri vse dokumente in poskusi znova.\n(Add-In dokumentov ne zapira sam.)");
         }
 
         using var op = context.Logger.BeginOperation(Module, "OpenProject", project: plan.Project.ProjectNumber);
@@ -117,18 +153,17 @@ internal static class Commands
         if (now is null || !SamePath(now, plan.IpjFile!))
         {
             op.Fail($"Aktivni IPJ po aktivaciji: {now ?? "–"}");
-            Dialogs.Warning($"Aktivacija ni uspela. Aktivni projekt: {now ?? "–"}");
-            return;
+            return new(PipeStatus.Error, $"Aktivacija ni uspela. Aktivni projekt: {now ?? "–"}");
         }
-        op.Complete($"Aktiviran {plan.IpjFile} (prej {activeIpj ?? "–"}).");
+        op.Complete($"Aktiviran {plan.IpjFile} (prej {activeIpj ?? "–"}, vir {source}).");
         context.Audit(new AuditEvent(Module, "PROJECT_ACTIVATE", "OK")
         {
             EntityType = "Project",
             EntityId = plan.Project.ProjectID,
             ProjectId = plan.Project.ProjectID,
-            Details = new { plan.Project.ProjectNumber, Ipj = plan.IpjFile, Previous = activeIpj, SetAsDefault = false },
+            Details = new { plan.Project.ProjectNumber, Ipj = plan.IpjFile, Previous = activeIpj, SetAsDefault = false, Source = source },
         });
-        Dialogs.Info($"Projekt {name} je aktiven.\n\n{plan.IpjFile}");
+        return new(PipeStatus.Ok, $"Projekt {name} je aktiven v Inventorju.\n\n{plan.IpjFile}");
     }
 
     /// <summary>03c: pregled aktivnega dokumenta – lokacija, Model States, material, iProperties (samo branje, D30).</summary>
