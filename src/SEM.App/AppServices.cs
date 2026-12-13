@@ -63,6 +63,12 @@ public sealed class AppServices
         // Baza: lokalni disk (%LOCALAPPDATA%), ni odvisna od StorageRoot.
         var dbFile = services.Paths.Expand(services.Configuration.GetString("DatabaseLocation")
                                            ?? throw new ConfigurationException("Ključ DatabaseLocation manjka."));
+        var profileError = AppInfo.ValidateProfile(AppInfo.Profile, services.Locations, PathResolver.ToNative(dbFile), services.Configuration.StorageRoot);
+        if (profileError is not null)
+        {
+            services.Logger.Error(Module, "Profile", profileError);
+            throw new InvalidOperationException(profileError);
+        }
         services.Database = new SqliteDatabaseProvider(PathResolver.ToNative(dbFile));
         var (report, userId) = new DatabaseInitializer(services.Database, services.Logger).Initialize(services.User);
         services.LastMigration = report;

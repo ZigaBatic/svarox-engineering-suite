@@ -184,6 +184,13 @@ public sealed class DocumentRegisterService(
         return _repo.Files(c, revisionId);
     }
 
+    /// <summary>ERP dokumenti, izdani iz razvojne številke (D32).</summary>
+    public IReadOnlyList<string> ReleasedAs(string developmentNumber)
+    {
+        using var c = database.OpenConnection();
+        return _repo.ReleasedAs(c, developmentNumber);
+    }
+
     public IReadOnlyList<string> ModelStates(string revisionId)
     {
         using var c = database.OpenConnection();

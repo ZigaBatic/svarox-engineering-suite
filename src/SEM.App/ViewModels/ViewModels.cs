@@ -43,7 +43,7 @@ public sealed class MainViewModel : ObservableObject
         Settings.StorageRootChanged += () => { Overview.Refresh(); Diagnostics.Refresh(); };
     }
 
-    public string WindowTitle => $"SVAROX Engineering Manager {AppInfo.Version}";
+    public string WindowTitle => $"SVAROX Engineering Manager {AppInfo.Version}" + (AppInfo.Profile is null ? "" : $"   –   PROFIL {AppInfo.Profile.ToUpperInvariant()}");
     public OverviewViewModel Overview { get; }
     public SettingsViewModel Settings { get; }
     public NewProjectViewModel NewProject { get; }

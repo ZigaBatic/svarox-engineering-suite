@@ -34,8 +34,11 @@ public static class LocalPipe
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public static string InventorPipeName(string user) => $"SVAROX.SEM.Inventor.{Sanitize(user)}";
-    public static string ApplicationPipeName(string user) => $"SVAROX.SEM.App.{Sanitize(user)}";
+    public static string InventorPipeName(string user) => $"SVAROX.SEM{ProfileSuffix}.Inventor.{Sanitize(user)}";
+    public static string ApplicationPipeName(string user) => $"SVAROX.SEM{ProfileSuffix}.App.{Sanitize(user)}";
+
+    /// <summary>Testni profil ima ločene pipe-e in mutex (D33), da se ne poveže s pravo aplikacijo.</summary>
+    private static string ProfileSuffix => AppInfo.Profile is null ? "" : $".{AppInfo.Profile}";
 
     private static string Sanitize(string user) =>
         new(user.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '.' ? c : '_').ToArray());

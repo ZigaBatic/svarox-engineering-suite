@@ -126,6 +126,9 @@ public sealed class DocumentsViewModel : PageViewModel
             Details.Add(new("Opis SLO", d.Description_SLO ?? "–"));
             Details.Add(new("Opis ENG", d.Description_ENG ?? "–"));
             Details.Add(new("Revizija", $"{d.RevisionNumber} – {d.StatusName}"));
+            if (d.DevelopmentNumber is not null) Details.Add(new("Razvojna št.", d.DevelopmentNumber));
+            if (d.ErpNumber is null && service.ReleasedAs(d.DocumentNumber) is { Count: > 0 } released)
+                Details.Add(new("Izdan kot", string.Join(", ", released)));
             Details.Add(new("Projekt", d.OriginProjectNumber ?? "–"));
             var states = service.ModelStates(d.RevisionID);
             Details.Add(new("Model States", states.Count == 0 ? "–" : string.Join(", ", states)));

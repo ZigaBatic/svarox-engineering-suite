@@ -83,12 +83,13 @@ public sealed class DocumentRepository
             """, new { rootKey, relativePath }, tx);
 
     public void InsertDocument(DbConnection c, DbTransaction tx, string documentId, string number, string typeCode, string? projectId,
-        string? descriptionSlo, string? descriptionEng, string user, string now)
+        string? descriptionSlo, string? descriptionEng, string user, string now, string? erpNumber = null, string? developmentNumber = null)
     {
         var n = c.Execute("""
-            INSERT INTO Documents (DocumentID, DocumentNumber, TypeID, OriginProjectID, Description_SLO, Description_ENG, CreatedAt, CreatedBy)
-            SELECT @documentId, @number, TypeID, @projectId, @descriptionSlo, @descriptionEng, @now, @user FROM DocumentTypes WHERE Code = @typeCode
-            """, new { documentId, number, typeCode, projectId, descriptionSlo, descriptionEng, now, user }, tx);
+            INSERT INTO Documents (DocumentID, DocumentNumber, ErpNumber, DevelopmentNumber, TypeID, OriginProjectID, Description_SLO, Description_ENG, CreatedAt, CreatedBy)
+            SELECT @documentId, @number, @erpNumber, @developmentNumber, TypeID, @projectId, @descriptionSlo, @descriptionEng, @now, @user
+            FROM DocumentTypes WHERE Code = @typeCode
+            """, new { documentId, number, erpNumber, developmentNumber, typeCode, projectId, descriptionSlo, descriptionEng, now, user }, tx);
         if (n != 1) throw new InvalidOperationException($"Vrsta dokumenta {typeCode} ne obstaja.");
     }
 
@@ -103,6 +104,44 @@ public sealed class DocumentRepository
             INSERT INTO DocumentRevisions (RevisionID, DocumentID, RevisionNumber, StatusID, CreatedAt, CreatedBy)
             SELECT @revisionId, @documentId, @revisionNumber, StatusID, @now, @user FROM RevisionStatuses WHERE Code = @statusCode
             """, new { revisionId, documentId, revisionNumber, statusCode, now, user }, tx);
+
+    /// <summary>Izdana revizija (D32): status Izdan, kdo je izdal in potrdil, lokacija v knjižnici.</summary>
+    public void InsertReleasedRevision(DbConnection c, DbTransaction tx, string revisionId, string documentId, string changeDescription,
+        string releasedBy, string approvedBy, string mfgApprovedBy, string libraryRootKey, string libraryRelativePath, string user, string now)
+    {
+        var n = c.Execute("""
+            INSERT INTO DocumentRevisions (RevisionID, DocumentID, RevisionNumber, StatusID, ChangeDescription, ReleasedAt, ReleasedBy, ApprovedBy, MfgApprovedBy,
+                                           LibraryRootKey, LibraryRelativePath, CreatedAt, CreatedBy)
+            SELECT @revisionId, @documentId, 1, StatusID, @changeDescription, @now, @releasedBy, @approvedBy, @mfgApprovedBy, @libraryRootKey, @libraryRelativePath, @now, @user
+            FROM RevisionStatuses WHERE Code = 'RELEASED'
+            """, new { revisionId, documentId, changeDescription, releasedBy, approvedBy, mfgApprovedBy, libraryRootKey, libraryRelativePath, now, user }, tx);
+        if (n != 1) throw new InvalidOperationException("Status RELEASED ne obstaja.");
+    }
+
+    public void UpdateRevisionStatus(DbConnection c, DbTransaction tx, string revisionId, string statusCode, string user, string now)
+    {
+        var n = c.Execute("""
+            UPDATE DocumentRevisions SET StatusID = (SELECT StatusID FROM RevisionStatuses WHERE Code = @statusCode), ModifiedAt = @now, ModifiedBy = @user
+            WHERE RevisionID = @revisionId AND EXISTS (SELECT 1 FROM RevisionStatuses WHERE Code = @statusCode)
+            """, new { revisionId, statusCode, now, user }, tx);
+        if (n != 1) throw new InvalidOperationException($"Revizije ni bilo mogoče nastaviti na {statusCode}.");
+    }
+
+    /// <summary>Izdani (ERP) dokumenti, ki izhajajo iz razvojne številke.</summary>
+    public IReadOnlyList<string> ReleasedAs(DbConnection c, string developmentNumber) =>
+        c.Query<string>("SELECT DocumentNumber FROM Documents WHERE DevelopmentNumber = @developmentNumber COLLATE NOCASE AND ErpNumber IS NOT NULL ORDER BY DocumentNumber",
+            new { developmentNumber }).ToList();
+
+    /// <summary>Naslednja ERP vrednost brez rezervacije (samo prikaz).</summary>
+    public long PeekErp(DbConnection c) =>
+        c.ExecuteScalar<long?>("SELECT NextValue FROM ErpCounters WHERE Scope = 'ERP'") ?? throw new InvalidOperationException("ERP števec ne obstaja.");
+
+    /// <summary>Rezervira naslednjo ERP vrednost v transakciji (D16, en števec).</summary>
+    public long AllocateErp(DbConnection c, DbTransaction tx, string user, string now) =>
+        c.ExecuteScalar<long?>("""
+            UPDATE ErpCounters SET NextValue = NextValue + 1, ModifiedAt = @now, ModifiedBy = @user WHERE Scope = 'ERP'
+            RETURNING NextValue - 1
+            """, new { now, user }, tx) ?? throw new InvalidOperationException("ERP števec ne obstaja.");
 
     public void UpdateRevisionNumber(DbConnection c, DbTransaction tx, string revisionId, int revisionNumber, string user, string now) =>
         c.Execute("UPDATE DocumentRevisions SET RevisionNumber = @revisionNumber, ModifiedAt = @now, ModifiedBy = @user WHERE RevisionID = @revisionId",
@@ -143,4 +182,17 @@ public sealed class DocumentRepository
                 VALUES (@id, @projectId, @revisionId, @linkType, @now, @user)
                 """, new { id = Guid.NewGuid().ToString(), projectId, revisionId, linkType, now, user }, tx);
     }
+
+    /// <summary>Prikazno ime uporabnika = polno ime iz Inventorja (D32). Vrne true, če se je spremenilo.</summary>
+    public bool UpdateDisplayName(DbConnection c, string account, string displayName, string now) =>
+        c.Execute("""
+            UPDATE Users SET DisplayName = @displayName, ModifiedAt = @now, ModifiedBy = @account
+            WHERE WindowsAccount = @account AND DisplayName <> @displayName
+            """, new { account, displayName, now }) == 1;
+
+    /// <summary>Aktivni uporabniki (izbira potrjevalca – D32).</summary>
+    public IReadOnlyList<UserRow> ActiveUsers(DbConnection c) =>
+        c.Query<UserRow>("SELECT WindowsAccount, DisplayName FROM Users WHERE Active = 1 ORDER BY DisplayName COLLATE NOCASE").ToList();
 }
+
+public sealed record UserRow(string WindowsAccount, string DisplayName);

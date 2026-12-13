@@ -12,6 +12,13 @@ Verzija 0.1 (12. 12. 2026) · SRS točke 6, 7 · status: **predlog za potrditev*
 
 Vrstni red veljavnosti: uporabnik > računalnik > centralno > privzeto. Absolutna pot se zapiše **samo** v `machine.json` (StorageRoot), vse ostalo je relativno.
 
+### Profil (D33)
+Okoljska spremenljivka `SVAROX_SEM_PROFILE` (samo črke, npr. `Test`) izbere ločeno lokalno mapo
+`%LOCALAPPDATA%\SVAROX\Engineering Suite (Test)` – svoje `machine.json`/`user.json`, bazo, loge in ERP števec – ter ločena imena pipe-ov.
+`%SEM_LOCALROOT%` v konfiguraciji je lokalna mapa trenutnega profila (brez profila `%LOCALAPPDATA%\SVAROX\Engineering Suite`).
+V testnem profilu mora biti baza v mapi profila, StorageRoot pa mora vsebovati `SVAROX_TEST_ROOT.txt`; sicer aplikacija ne zažene,
+Add-In pa ne piše v bazo. Zagon: `tools\Start-TestProfile.ps1` (privzeti StorageRoot `C:\SVAROX_Test`).
+
 ## Ključi (SRS 7) in privzete vrednosti
 
 Vrednosti so iz inventure 12. 12. 2026 (`Inventura_2026-12-12`).
@@ -38,10 +45,10 @@ Vrednosti so iz inventure 12. 12. 2026 (`Inventura_2026-12-12`).
   "DocumentationRoot": "{EngineeringManagerRoot}\\04_Documentation",
   "BackupRoot": "{EngineeringManagerRoot}\\05_Backup",
   "CentralConfigFile": "{EngineeringManagerRoot}\\02_Configuration\\central.json",
-  "LogsRoot": "%LOCALAPPDATA%\\SVAROX\\Engineering Suite\\Logs",
+  "LogsRoot": "%SEM_LOCALROOT%\\Logs",
   "LogRetentionDays": 30,
   "DatabaseProvider": "Sqlite",
-  "DatabaseLocation": "%LOCALAPPDATA%\\SVAROX\\Engineering Suite\\Database\\sem.db",
+  "DatabaseLocation": "%SEM_LOCALROOT%\\Database\\sem.db",
   "InventorVersion": "2027",
   "Numbering": {
     "ProjectNumberPattern": "{TypePrefix}{GroupCode}_{Seq:0000}",

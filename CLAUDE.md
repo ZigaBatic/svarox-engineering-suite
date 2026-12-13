@@ -42,6 +42,7 @@ dotnet run --project src/SEM.App
 dotnet build SVAROX_Engineering_Suite.Inventor.sln        # Add-In, samo lokalno (zahteva Inventor 2027)
 powershell -ExecutionPolicy Bypass -File tools\Install-InventorAddIn.ps1    # razvojna namestitev (Inventor zaprt)
 powershell -ExecutionPolicy Bypass -File tools\Uninstall-InventorAddIn.ps1
+powershell -ExecutionPolicy Bypass -File tools\Start-TestProfile.ps1      # testni profil D33 (ločena baza, C:\SVAROX_Test)
 ```
 CI: `.github/workflows/build.yml` (Windows, build + test + publish) ob vsakem push na `main`.
 
@@ -51,4 +52,6 @@ CI: `.github/workflows/build.yml` (Windows, build + test + publish) ob vsakem pu
 - Faza 03 (Inventor Add-In, D30/D31) zaključena 13. 12. 2026, vsi koraki ročno preizkušeni v Inventorju 2027.1: 03a ogrodje (zavihek SVAROX, Diagnostika, SQLite v procesu Inventorja deluje), 03b Odpri projekt (AddExisting + Activate(false), Audit PROJECT_ACTIVATE), 03c Dokument (iProperties po `Pripravi_predlogo`, `CadProperties.RequiredCustom`), 03d Reference (izvor datotek, manjkajoče, drevo), 03e named pipe aplikacija ↔ Add-In (Odpri v Inventorju, ena instanca, `--project`). Apprentice ni registriran – iProperties neodprtih datotek samo prek Inventorja. Add-In: `SVAROX_Engineering_Suite.Inventor.sln`, namestitev `tools\Install-InventorAddIn.ps1`.
 - Odprto za kasneje: ikona logotipa na belem ozadju (zdaj slabo vidna v temni temi), O-20 projektni urejevalnik lastnosti.
 - Faza 04 (Library and Revision Management) v teku – odločitve D15/D18 posodobljeni, D32 (izdaja s potrjevalcem in risbo), D33 (testni profil), O-21 (orodja za zvijanje). 04a register dokumentov (gumb »Registriraj« v Add-Inu, stran »Dokumenti«, SHA-256) – ročni test 13. 12. 2026 uspešen na R20_0002.
-- Naslednje: 04b izdaja kosa v knjižnico (najprej testni profil D33).
+- 04b izdaja kosa v knjižnico (gumb »Izdaj«, D32: ERP številka, kopija modela + obvezne risbe, iProperties Status Released, potrjevalec Eng./Mfg., migracija 0003) in testni profil D33 (`tools\Start-TestProfile.ps1`, `C:\SVAROX_Test`) – ročni test 13. 12. 2026 v testnem profilu uspešen (000001–000003).
+- Naslednje: 04c nova revizija (D17) – predlog: Revision Number = 2, iProperty `Nadomesca`, ukaz v Add-Inu in na strani Dokumenti (še potrditi).
+- Ideje za prihodnost: O-20 urejevalnik lastnosti, O-21 orodja za zvijanje, O-22 samodejna risba, O-23 standardni kosi s spletnih katalogov.

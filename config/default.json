@@ -19,10 +19,10 @@
   "DocumentationRoot": "{EngineeringManagerRoot}\\04_Documentation",
   "BackupRoot": "{EngineeringManagerRoot}\\05_Backup",
   "CentralConfigFile": "{EngineeringManagerRoot}\\02_Configuration\\central.json",
-  "LogsRoot": "%LOCALAPPDATA%\\SVAROX\\Engineering Suite\\Logs",
+  "LogsRoot": "%SEM_LOCALROOT%\\Logs",
   "LogRetentionDays": 30,
   "DatabaseProvider": "Sqlite",
-  "DatabaseLocation": "%LOCALAPPDATA%\\SVAROX\\Engineering Suite\\Database\\sem.db",
+  "DatabaseLocation": "%SEM_LOCALROOT%\\Database\\sem.db",
   "InventorVersion": "2027",
   "Numbering": {
     "ProjectNumberPattern": "{TypePrefix}{GroupCode}_{Seq:0000}",
@@ -46,6 +46,7 @@
     "FirstNumber": 1
   },
   "Company": { "Ncage": null },
+  "Release": { "ManufacturingApprovers": [ "J. Rak" ] },
   "CadProperties": {
     "RequiredCustom": [ "Description_SLO", "Description_ENG", "Postopek_izdelave", "ERP_koda", "Gabariti", "Brez_risbe" ]
   },

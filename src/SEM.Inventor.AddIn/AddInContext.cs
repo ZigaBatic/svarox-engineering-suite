@@ -69,7 +69,12 @@ internal sealed class AddInContext
             Configuration = new SemConfiguration(defaults, [new ConfigSource(ConfigLayer.Default, DefaultConfigFile, true)]);
         }
         Paths = new PathResolver(Configuration);
+        try { ProfileError = AppInfo.ValidateProfile(AppInfo.Profile, Locations, DatabaseFile, Configuration.StorageRoot); }
+        catch (Exception ex) when (ex is ConfigurationException or PathResolutionException) { ProfileError = null; }
     }
+
+    /// <summary>Napaka testnega profila (D33) – pisanje v bazo je takrat onemogočeno.</summary>
+    public string? ProfileError { get; private set; }
 
     public string DatabaseFile => PathResolver.ToNative(Paths.Expand(
         Configuration.GetString("DatabaseLocation") ?? throw new ConfigurationException("Ključ DatabaseLocation manjka.")));
@@ -78,7 +83,8 @@ internal sealed class AddInContext
     public ProjectOpenService ProjectService() => new(Paths, new SqliteDatabaseProvider(DatabaseFile, readOnly: true));
 
     /// <summary>Baza za pisanje (faza 04: register dokumentov). Shema mora biti preverjena (DatabaseProbe) – Add-In ne migrira.</summary>
-    public SqliteDatabaseProvider WritableDatabase() => new(DatabaseFile);
+    public SqliteDatabaseProvider WritableDatabase() =>
+        ProfileError is null ? new(DatabaseFile) : throw new InvalidOperationException(ProfileError);
 
     public SqliteAuditTrail AuditTrail()
     {

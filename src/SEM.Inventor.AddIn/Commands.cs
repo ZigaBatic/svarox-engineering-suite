@@ -308,6 +308,11 @@ internal static class Commands
         }
 
         context.ReloadConfiguration();
+        if (context.ProfileError is not null)
+        {
+            Dialogs.Warning(context.ProfileError);
+            return;
+        }
         var probe = DatabaseProbe.Probe(context.DatabaseFile);
         if (!probe.Ok)
         {
@@ -359,6 +364,75 @@ internal static class Commands
         r.Raw("");
         r.Raw("CAD datoteke niso bile spremenjene. Register je viden v Engineering Managerju (stran Dokumenti).");
         Dialogs.ShowText("SVAROX – Registracija dokumentov", r.Text, inv.MainFrameHWND);
+    }
+
+    /// <summary>
+    /// 04b: izdaja odprtega razvojnega kosa v knjižnico (D15/D32). Prvi ukaz, ki piše CAD datoteke – samo nove
+    /// kopije v knjižnici; razvojne datoteke ostanejo nespremenjene (preverjeno s SHA-256).
+    /// </summary>
+    public static void ReleaseDocument(AddInContext context)
+    {
+        var inv = context.Inventor;
+        var doc = inv.ActiveDocument;
+        if (doc is null || doc.DocumentType != DocumentTypeEnum.kPartDocumentObject)
+        {
+            Dialogs.Info("Odpri razvojni kos (.ipt), ki ga želiš izdati v knjižnico.");
+            return;
+        }
+        context.ReloadConfiguration();
+        if (context.ProfileError is not null)
+        {
+            Dialogs.Warning(context.ProfileError);
+            return;
+        }
+        var probe = DatabaseProbe.Probe(context.DatabaseFile);
+        if (!probe.Ok)
+        {
+            Dialogs.Warning($"Register ni dosegljiv.\n\n{probe.Error}");
+            return;
+        }
+
+        var projects = context.ProjectService();
+        var db = context.WritableDatabase();
+        var service = new DocumentReleaseService(context.Configuration, context.Paths, db, projects, context.AuditTrail(), context.Logger);
+        var plan = service.Prepare(DocumentReader.Read(doc), DirectReferences(doc));
+
+        // Razvojna risba mora biti zaprta – sicer bi preusmeritev spremenila dokument, ki ga ima uporabnik odprtega.
+        if (plan.SourceDrawing is not null)
+        {
+            foreach (global::Inventor.Document open in inv.Documents)
+            {
+                if (string.Equals(open.FullFileName, plan.SourceDrawing, StringComparison.OrdinalIgnoreCase))
+                {
+                    plan = plan with { Errors = [.. plan.Errors, $"Risba {Path.GetFileName(plan.SourceDrawing)} je odprta v Inventorju – zapri jo."] };
+                    break;
+                }
+            }
+        }
+
+        // Polno ime iz Inventorja (Application Options → General → User name) – Checked By in prikazno ime v registru.
+        var userName = (inv.GeneralOptions.UserName ?? "").Trim();
+        if (userName.Length == 0)
+            plan = plan with { Errors = [.. plan.Errors, "V Inventorju ni nastavljeno ime uporabnika (Application Options → General → User name)."] };
+        else
+            service.UpdateUserName(context.User.Account, userName);
+
+        using var form = new ReleaseForm(plan, service.Approvers(), service.ManufacturingApprovers(), context.User.Account, userName);
+        if (form.ShowDialog(Dialogs.OwnerOf(inv.MainFrameHWND)) != System.Windows.Forms.DialogResult.OK || !plan.CanRelease) return;
+        if (!Dialogs.Confirm($"Izdam {plan.Document!.DocumentNumber} v knjižnico?\n\nDodeli se ERP številka (predvidoma {plan.NextErp}), " +
+                             "ustvarita se knjižnični model" + (plan.SourceDrawing is null ? "" : " in risba") + ". Dejanja ni mogoče razveljaviti v programu."))
+            return;
+
+        var approval = new ReleaseApproval(form.Approver!, form.ApproverName!, userName, form.MfgApprover!, form.ChangeDescription);
+        var result = service.Release(plan, approval, new InventorReleaseWriter(inv, doc), context.User.Account);
+        if (!result.IsSuccess)
+        {
+            Dialogs.Warning(result.Error!.Message);
+            return;
+        }
+        var r = result.Value!;
+        Dialogs.Info($"Izdano: {r.DevelopmentNumber} → {r.ErpNumber}\n\nModel: {r.TargetModel}" + (r.TargetDrawing is null ? "" : $"\nRisba: {r.TargetDrawing}") +
+                     "\n\nRazvojne datoteke so nespremenjene. Razvojni dokument ima v registru status Izdan.");
     }
 
     private static List<string> DirectReferences(global::Inventor.Document d)
@@ -455,6 +529,9 @@ internal static class Commands
         r.Info("Mapa Add-Ina", context.AddInDirectory);
 
         r.Section("Konfiguracija");
+        if (AppInfo.Profile is null) r.Info("Profil", "običajni");
+        else if (context.ProfileError is null) r.Warn("Profil", $"{AppInfo.Profile.ToUpperInvariant()} – lokalna mapa {context.Locations.LocalRoot}");
+        else r.Error("Profil", context.ProfileError);
         if (context.ConfigurationError is null) r.Ok("Konfiguracija", "prebrana");
         else r.Error("Konfiguracija", context.ConfigurationError);
         var storage = context.Configuration.StorageRoot;

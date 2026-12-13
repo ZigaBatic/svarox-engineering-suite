@@ -39,10 +39,11 @@ public sealed partial class PathResolver
     [GeneratedRegex(@"%([A-Za-z_][A-Za-z0-9_()]*)%")]
     private static partial Regex EnvironmentRegex();
 
-    /// <summary>%LOCALAPPDATA% in %APPDATA% delujeta tudi izven Windows (testi).</summary>
+    /// <summary>%LOCALAPPDATA% in %APPDATA% delujeta tudi izven Windows (testi); %SEM_LOCALROOT% = lokalna mapa profila (D33).</summary>
     public static string? DefaultEnvironment(string name) => name.ToUpperInvariant() switch
     {
         "LOCALAPPDATA" => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify),
+        "SEM_LOCALROOT" => SemLocations.Default().LocalRoot,
         "APPDATA" => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify),
         _ => Environment.GetEnvironmentVariable(name),
     };

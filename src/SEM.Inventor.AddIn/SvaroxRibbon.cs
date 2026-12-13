@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using Inventor;
+using SEM.Core;
 using SEM.Logging;
 
 namespace SEM.Inventor.AddIn;
@@ -36,6 +37,9 @@ internal sealed class SvaroxRibbon(global::Inventor.Application inventor, AddInC
         var register = AddButton("Registriraj", "id_SvaroxRegister",
             "Registriraj odprti sestav/kos in njegove reference v register dokumentov projekta. CAD datoteke se ne spreminjajo.",
             Icons.Create(Icons.Library, Icons.Teal), _ => Commands.RegisterDocuments(context));
+        var release = AddButton("Izdaj", "id_SvaroxRelease",
+            "Izdaj odprti razvojni kos v knjižnico: ERP številka, kopija modela in risbe v 01_Master_modeli. Razvojne datoteke se ne spremenijo.",
+            Icons.Create(Icons.Lock, Icons.Red), _ => Commands.ReleaseDocument(context));
         var diagnostics = AddButton("Diagnostika", "id_SvaroxDiagnostics",
             "Diagnostika Add-Ina: Inventor, konfiguracija, baza, aktivni projekt, Application Options.",
             Icons.Create(Icons.Diagnostics, Icons.Green), _ => Commands.ShowDiagnostics(context));
@@ -46,13 +50,14 @@ internal sealed class SvaroxRibbon(global::Inventor.Application inventor, AddInC
             try
             {
                 var ribbon = ui.Ribbons[name];
-                var tab = FindTab(ribbon) ?? ribbon.RibbonTabs.Add("SVAROX", TabId, AddInIds.ClientId, "", false, false);
+                var tab = FindTab(ribbon) ?? ribbon.RibbonTabs.Add(AppInfo.Profile is null ? "SVAROX" : $"SVAROX {AppInfo.Profile.ToUpperInvariant()}", TabId, AddInIds.ClientId, "", false, false);
                 var panel = FindPanel(tab) ?? tab.RibbonPanels.Add("Engineering Manager", PanelId, AddInIds.ClientId, "", false);
                 panel.CommandControls.AddButton(launch, true, true, "", false);
                 panel.CommandControls.AddButton(open, true, true, "", false);
                 panel.CommandControls.AddButton(document, true, true, "", false);
                 panel.CommandControls.AddButton(references, true, true, "", false);
                 panel.CommandControls.AddButton(register, true, true, "", false);
+                panel.CommandControls.AddButton(release, true, true, "", false);
                 panel.CommandControls.AddButton(diagnostics, true, true, "", false);
                 _ribbonsWithTab.Add(name);
             }
