@@ -534,6 +534,187 @@
             </DockPanel>
         </DataTemplate>
 
+        <DataTemplate DataType="{x:Type vm:CalculatorsViewModel}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <TextBlock Text="Kalkulatorji" Style="{StaticResource PageTitle}" />
+                    <Grid Margin="0,4,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="340" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="300" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Projekt:" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Projects}" SelectedItem="{Binding Project}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock>
+                                        <Run Text="{Binding ProjectNumber, Mode=OneWay}" FontWeight="SemiBold" />
+                                        <Run Text=" – " />
+                                        <Run Text="{Binding Title, Mode=OneWay}" />
+                                        <Run Text="{Binding TypeName, Mode=OneWay, StringFormat=' ({0})'}" Foreground="{StaticResource MutedBrush}" />
+                                    </TextBlock>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <TextBlock Grid.Column="2" Text="Kalkulator:" VerticalAlignment="Center" Margin="16,0,6,0" />
+                        <ComboBox Grid.Column="3" ItemsSource="{Binding AvailableCalculators}" SelectedItem="{Binding Calculator}" DisplayMemberPath="Name" />
+                    </Grid>
+                    <TextBlock Text="{Binding Description}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                </StackPanel>
+                <TextBox DockPanel.Dock="Bottom" Text="{Binding Message, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" Margin="0,8,0,0"
+                         MinHeight="44" FontFamily="Consolas" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="460" />
+                    </Grid.ColumnDefinitions>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,12,0">
+                        <StackPanel>
+                            <TextBlock Text="Vhodi" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <ItemsControl ItemsSource="{Binding Inputs}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,1">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="110" />
+                                                <ColumnDefinition Width="240" />
+                                                <ColumnDefinition Width="120" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Section}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Label}" VerticalAlignment="Center" />
+                                            <TextBox Grid.Column="2" Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" HorizontalContentAlignment="Right" />
+                                            <TextBlock Grid.Column="3" Text="{Binding Unit}" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="6,0,0,0" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <Button Content="Izračunaj" Command="{Binding CalculateCommand}" Margin="0,0,8,0" ToolTip="Izračun brez shranjevanja" />
+                                <Button Content="Privzete vrednosti" Command="{Binding ResetCommand}" />
+                            </StackPanel>
+                            <TextBlock Text="Rezultati" FontWeight="SemiBold" Margin="0,12,0,4" />
+                            <ItemsControl ItemsSource="{Binding Results}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,1">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="350" />
+                                                <ColumnDefinition Width="120" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Label}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Value}" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                            <TextBlock Grid.Column="2" Text="{Binding Unit}" Foreground="{StaticResource MutedBrush}" Margin="6,0,0,0" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <ItemsControl ItemsSource="{Binding Checks}" Margin="0,6,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" Margin="0,1">
+                                            <TextBlock Text="{Binding State}" Width="50" FontWeight="Bold">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="#107C10" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Pass}" Value="False">
+                                                                <Setter Property="Foreground" Value="#C0392B" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock Text="{Binding Label}" Width="150" />
+                                            <TextBlock Text="{Binding Detail}" Foreground="{StaticResource MutedBrush}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="Opomba k izračunu (neobvezno)" Margin="0,12,0,2" Foreground="{StaticResource MutedBrush}" />
+                            <TextBox Text="{Binding Note, UpdateSourceTrigger=PropertyChanged}" Width="470" HorizontalAlignment="Left" />
+                            <Button Content="Shrani izračun" Command="{Binding SaveCommand}" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                    ToolTip="Shrani kot nov zapis &lt;Projekt&gt;-IZnn. Shranjeni izračuni se ne spreminjajo." />
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <DockPanel Grid.Column="1">
+                        <TextBlock DockPanel.Dock="Top" Text="Shranjeni izračuni projekta" FontWeight="SemiBold" Margin="0,0,0,4" />
+                        <ListView DockPanel.Dock="Top" ItemsSource="{Binding Records}" SelectedItem="{Binding SelectedRecord}" Height="170">
+                            <ListView.View>
+                                <GridView>
+                                    <GridViewColumn Header="Številka" Width="120" DisplayMemberBinding="{Binding Number}" />
+                                    <GridViewColumn Header="Kalkulator" Width="150" DisplayMemberBinding="{Binding Calculator}" />
+                                    <GridViewColumn Header="Shranjen" Width="110" DisplayMemberBinding="{Binding Created}" />
+                                    <GridViewColumn Header="Opomba" Width="70" DisplayMemberBinding="{Binding Note}" />
+                                </GridView>
+                            </ListView.View>
+                        </ListView>
+                        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,6,0,6">
+                            <Button Content="Vhodi v obrazec" Command="{Binding LoadInputsCommand}" Margin="0,0,12,0"
+                                    ToolTip="Vhodi izbranega izračuna v obrazec za nov izračun (zapis ostane nespremenjen)" />
+                            <TextBlock Text="Primerjaj z:" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <ComboBox ItemsSource="{Binding Records}" SelectedItem="{Binding CompareWith}" Width="140" />
+                        </StackPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <StackPanel>
+                                <ItemsControl ItemsSource="{Binding RecordDetails}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,1">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="220" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Label}" Foreground="{StaticResource MutedBrush}" />
+                                                <TextBox Grid.Column="1" Text="{Binding Value, Mode=OneWay}" IsReadOnly="True" BorderThickness="0"
+                                                         Background="Transparent" TextWrapping="Wrap" />
+                                                <TextBlock Grid.Column="2" Text="{Binding Unit}" Foreground="{StaticResource MutedBrush}" Margin="6,0,0,0" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="Primerjava (izbrani ↔ primerjani)" FontWeight="SemiBold" Margin="0,12,0,4" />
+                                <ItemsControl ItemsSource="{Binding Comparison}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Margin="0,1">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="60" />
+                                                    <ColumnDefinition Width="170" />
+                                                    <ColumnDefinition Width="85" />
+                                                    <ColumnDefinition Width="85" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <Grid.Style>
+                                                    <Style TargetType="Grid">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Differs}" Value="True">
+                                                                <Setter Property="Background" Value="#33C9A45D" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Grid.Style>
+                                                <TextBlock Text="{Binding Kind}" Foreground="{StaticResource MutedBrush}" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Grid.Column="2" Text="{Binding A}" HorizontalAlignment="Right" />
+                                                <TextBlock Grid.Column="3" Text="{Binding B}" HorizontalAlignment="Right" />
+                                                <TextBlock Grid.Column="4" Text="{Binding Unit}" Foreground="{StaticResource MutedBrush}" Margin="6,0,0,0" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Grid>
+            </DockPanel>
+        </DataTemplate>
+
         <DataTemplate DataType="{x:Type vm:ImportProjectViewModel}">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel MaxWidth="950" HorizontalAlignment="Left">

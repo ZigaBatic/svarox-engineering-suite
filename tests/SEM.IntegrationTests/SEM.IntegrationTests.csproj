@@ -15,6 +15,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\SEM.Core\SEM.Core.csproj" />
+    <ProjectReference Include="..\..\src\SEM.Calculators\SEM.Calculators.csproj" />
     <ProjectReference Include="..\..\src\SEM.Logging\SEM.Logging.csproj" />
     <ProjectReference Include="..\..\src\SEM.Storage\SEM.Storage.csproj" />
     <ProjectReference Include="..\..\src\SEM.Database\SEM.Database.csproj" />

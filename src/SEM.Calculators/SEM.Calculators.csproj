@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Calculator Framework (faza 05, SRS 20, D37/D38): register kalkulatorjev, izračuni po projektu, računski moduli. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>SEM.Calculators</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SEM.Core\SEM.Core.csproj" />
+    <ProjectReference Include="..\SEM.Logging\SEM.Logging.csproj" />
+    <ProjectReference Include="..\SEM.Database\SEM.Database.csproj" />
+  </ItemGroup>
+</Project>
