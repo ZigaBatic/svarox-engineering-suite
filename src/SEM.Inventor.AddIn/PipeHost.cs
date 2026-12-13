@@ -29,12 +29,19 @@ internal sealed class PipeHost : IDisposable
 
     private Task<PipeResponse> Handle(PipeRequest request)
     {
-        if (request.Command != PipeCommands.ActivateProject || string.IsNullOrEmpty(request.ProjectId))
+        Func<PipeResponse>? action = request switch
+        {
+            { Command: PipeCommands.ActivateProject, ProjectId: { Length: > 0 } id } =>
+                () => Commands.ActivateProject(_context, id, request.Force, "Engineering Manager"),
+            { Command: PipeCommands.PlaceComponent, Path: { Length: > 0 } path } =>
+                () => LibraryCommands.PlaceComponent(_context, path),
+            { Command: PipeCommands.OpenLibraryDocument, Path: { Length: > 0 } path } =>
+                () => LibraryCommands.Open(_context, path),
+            _ => null,
+        };
+        if (action is null)
             return Task.FromResult(new PipeResponse(PipeStatus.Error, $"Neznan ukaz: {request.Command}"));
-
-        var response = (PipeResponse)_ui.Invoke(() =>
-            Commands.ActivateProject(_context, request.ProjectId, request.Force, "Engineering Manager"));
-        return Task.FromResult(response);
+        return Task.FromResult((PipeResponse)_ui.Invoke(action));
     }
 
     public void Dispose()

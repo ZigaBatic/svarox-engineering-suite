@@ -64,7 +64,7 @@ public class DocumentReleaseTests
     {
         public ReleaseCadJob? Job { get; private set; }
 
-        public void Write(ReleaseCadJob job)
+        public ReleaseCadOutput Write(ReleaseCadJob job)
         {
             Job = job;
             File.Copy(job.SourceModel, job.TargetModel);
@@ -72,6 +72,7 @@ public class DocumentReleaseTests
             File.Copy(job.SourceModel, Path.Combine(old, Path.GetFileNameWithoutExtension(job.TargetModel) + ".0001.ipt"));
             if (job.SourceDrawing is not null) File.Copy(job.SourceDrawing, job.TargetDrawing!);
             after?.Invoke(job);
+            return new("100 x 50 x 5");
         }
 
         public void MarkSuperseded(IReadOnlyList<SupersedeFile> files) => throw new InvalidOperationException("Prva izdaja nima starih datotek.");
@@ -213,12 +214,13 @@ public class DocumentRevisionTests
         public ReleaseCadJob? Job { get; private set; }
         public IReadOnlyList<SupersedeFile> Superseded { get; private set; } = [];
 
-        public void Write(ReleaseCadJob job)
+        public ReleaseCadOutput Write(ReleaseCadJob job)
         {
             Job = job;
             File.Copy(job.SourceModel, job.TargetModel);
             File.Copy(job.SourceDrawing!, job.TargetDrawing!);
             after?.Invoke(job);
+            return new($"Ø{job.RevisionNumber}4,6 x 100");
         }
 
         public void MarkSuperseded(IReadOnlyList<SupersedeFile> files)
@@ -326,6 +328,9 @@ public class DocumentRevisionTests
         Assert.Equal("risba v1|superseded:000001 rev. 2", File.ReadAllText(Path.Combine(archive, "000001_R1.idw")));
         var drawing = writer.Superseded.Single(f => f.File.EndsWith(".idw"));
         Assert.Equal((Path.Combine(x.Library, "000001.ipt"), Path.Combine(archive, "000001_R1.ipt")), (drawing.RetargetFrom, drawing.RetargetTo));
+        var lib = Assert.Single(new LibraryService(Paths(x.Env.T), x.Env.Db).Items(includeSuperseded: true));
+        Assert.Equal((2, "Ø24,6 x 100", Path.Combine(x.Library, "000001.ipt")), (lib.Row.RevisionNumber, lib.Row.Gabariti, lib.Model));
+        Assert.Equal([1, 2], new LibraryService(Paths(x.Env.T), x.Env.Db).History(lib.Row.DocumentID).Select(h => h.RevisionNumber));
         Assert.Null(writer.Superseded.Single(f => f.File.EndsWith(".ipt")).RetargetFrom);
         Assert.False(Directory.Exists(Path.Combine(archive, "OldVersions")));
         Assert.Equal((2L, 2L), (x.Counter("ERP"), x.Counter("SP")));
@@ -380,6 +385,22 @@ public class DocumentRevisionTests
         });
         Assert.Equal(old.DocumentID, x.Env.Scalar<string>("SELECT SupersedesDocumentID FROM Documents WHERE DocumentNumber = '000002'"));
         Assert.Equal("NON_INTERCHANGEABLE/I", x.Env.Scalar<string>("SELECT Kind || '/' || ChangeClass FROM ChangeRecords"));
+
+        // Knjižnica (04d-2): ponudi samo veljaven kos; nadomeščeni samo s stikalom, brez vstavljanja.
+        var library = new LibraryService(Paths(x.Env.T), x.Env.Db);
+        var item = Assert.Single(library.Items());
+        Assert.Equal(("000002", "Ø14,6 x 100", "Steel", "Machined", "30", "000001"),
+            (item.Row.ErpNumber, item.Row.Gabariti, item.Row.Material, item.Row.PostopekIzdelave, item.Group, item.Row.Supersedes));
+        Assert.Equal((Path.Combine(x.Library, "000002.ipt"), Path.Combine(x.Library, "000002.idw")), (item.Model, item.Drawing));
+        var all = library.Items(includeSuperseded: true);
+        Assert.Equal(["000001", "000002"], all.Select(i => i.Row.ErpNumber));
+        var superseded = all[0];
+        Assert.Equal((false, "000002", Path.Combine(arch, "000001.ipt")), (superseded.IsValid, superseded.Row.SupersededBy, superseded.Model));
+        Assert.True(library.Validate(Path.Combine(x.Library, "000002.ipt"), modelOnly: true).IsSuccess);
+        Assert.False(library.Validate(Path.Combine(x.Library, "000002.idw"), modelOnly: true).IsSuccess);
+        Assert.True(library.Validate(Path.Combine(x.Library, "000002.idw"), modelOnly: false).IsSuccess);
+        Assert.Equal("NOT_IN_LIBRARY", library.Validate(Path.Combine(arch, "000001.ipt"), modelOnly: true).Error!.Code);
+        Assert.Equal("NOT_IN_LIBRARY", library.Validate(x.Part, modelOnly: true).Error!.Code);
 
         // Naslednja sprememba gre na 000002 (veljavna izdaja).
         Assert.Equal("000002", x.Revise("model v3").CurrentRelease!.DocumentNumber);

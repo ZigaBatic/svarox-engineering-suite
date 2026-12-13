@@ -45,9 +45,12 @@ public sealed record SupersedeFile(string File, string SupersededBy, string? Ret
 /// <see cref="MarkSuperseded"/> označi stare knjižnične datoteke (samo iProperties in reference, geometrija ostane).
 /// Ob napaki vrže izjemo; servis nato pobriše ustvarjene datoteke in vrne stare iz varnostne kopije.
 /// </summary>
+/// <summary>Kar CAD zapiše v knjižnično kopijo in gre v register (0005): gabariti iz pravila Gabariti.</summary>
+public sealed record ReleaseCadOutput(string? Gabariti);
+
 public interface IReleaseCadWriter
 {
-    void Write(ReleaseCadJob job);
+    ReleaseCadOutput Write(ReleaseCadJob job);
     void MarkSuperseded(IReadOnlyList<SupersedeFile> files);
 }
 
@@ -62,7 +65,9 @@ public sealed record ReleasePlan(
     IReadOnlyList<string> Warnings,
     DocumentListRow? CurrentRelease = null,
     IReadOnlyList<string>? CurrentReleaseFiles = null,
-    IReadOnlyList<string>? ProjectsUsing = null)
+    IReadOnlyList<string>? ProjectsUsing = null,
+    string? Material = null,
+    string? PostopekIzdelave = null)
 {
     public bool CanRelease => Errors.Count == 0 && Document is not null && Project is not null && SourceModel is not null && TargetFolder is not null;
 
@@ -244,7 +249,8 @@ public sealed class DocumentReleaseService(
             folder = Path.GetDirectoryName(currentModel);
 
         var using_ = currentRelease is null ? null : _repo.ProjectsUsing(c, currentRelease.DocumentNumber);
-        return new(doc, project, file, drawing, next, folder, errors, warnings, currentRelease, currentFiles, using_);
+        return new(doc, project, file, drawing, next, folder, errors, warnings, currentRelease, currentFiles, using_,
+            snapshot.Material?.Trim(), snapshot.Get(CadDocumentSnapshot.Custom, "Postopek_izdelave")?.Trim());
     }
 
     public const string RevisionsFolder = "_Revizije";
@@ -393,9 +399,10 @@ public sealed class DocumentReleaseService(
                 approval.ReleasedByName.Trim(), approval.ApproverName.Trim(), approval.MfgApprover.Trim(), (time ?? TimeProvider.System).GetLocalNow().DateTime,
                 revisionNumber, plan.IsChange && !interchangeable ? previous!.ErpNumber : null);
             var sourceHashes = new[] { job.SourceModel, job.SourceDrawing }.OfType<string>().ToDictionary(f => f, DocumentRegisterService.Sha256);
+            ReleaseCadOutput output;
             try
             {
-                writer.Write(job);
+                output = writer.Write(job);
             }
             finally
             {
@@ -445,7 +452,8 @@ public sealed class DocumentReleaseService(
                 documentId = previous!.DocumentID;
                 _repo.UpdateDescriptions(c, tx, documentId, doc.Description_SLO, doc.Description_ENG, user, now);
                 _repo.InsertReleasedRevision(c, tx, revisionId, documentId, changeDescription, user, approval.Approver, approval.MfgApprover.Trim(),
-                    lib.RootKey, lib.RelativePath, user, now, revisionNumber, previous.RevisionID);
+                    lib.RootKey, lib.RelativePath, user, now, revisionNumber, previous.RevisionID,
+                    Empty(output.Gabariti), Empty(plan.Material), Empty(plan.PostopekIzdelave));
                 _repo.UpdateRevisionStatus(c, tx, previous.RevisionID, "SUPERSEDED", user, now);
             }
             else
@@ -454,7 +462,8 @@ public sealed class DocumentReleaseService(
                 _repo.InsertDocument(c, tx, documentId, erp, doc.TypeCode, project.ProjectID, doc.Description_SLO, doc.Description_ENG, user, now,
                     erpNumber: erp, developmentNumber: doc.DocumentNumber);
                 _repo.InsertReleasedRevision(c, tx, revisionId, documentId, changeDescription, user, approval.Approver, approval.MfgApprover.Trim(),
-                    lib.RootKey, lib.RelativePath, user, now);
+                    lib.RootKey, lib.RelativePath, user, now, gabariti: Empty(output.Gabariti), material: Empty(plan.Material),
+                    postopekIzdelave: Empty(plan.PostopekIzdelave));
                 if (previous is not null)
                 {
                     _repo.SetSupersedes(c, tx, documentId, previous.DocumentID);

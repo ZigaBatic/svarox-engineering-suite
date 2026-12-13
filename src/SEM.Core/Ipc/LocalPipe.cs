@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace SEM.Core.Ipc;
 
 /// <summary>Zahteva med Engineering Managerjem in Add-Inom (D31). <see cref="Force"/> = potrjeno opozorilo.</summary>
-public sealed record PipeRequest(string Command, string? ProjectId = null, bool Force = false);
+public sealed record PipeRequest(string Command, string? ProjectId = null, bool Force = false, string? Path = null);
 
 /// <summary>Odgovor: <see cref="Status"/> je eden od <see cref="PipeStatus"/>, <see cref="Message"/> besedilo za uporabnika.</summary>
 public sealed record PipeResponse(string Status, string Message);
@@ -24,6 +24,10 @@ public static class PipeCommands
     public const string ActivateProject = "ActivateProject";
     /// <summary>Aplikacija: prikaži okno in projekt (ProjectId neobvezen).</summary>
     public const string ShowProject = "ShowProject";
+    /// <summary>Add-In: vstavi knjižnični kos (Path) v aktivni sestav – Place Component, kos na kurzorju (04d-2).</summary>
+    public const string PlaceComponent = "PlaceComponent";
+    /// <summary>Add-In: odpri knjižnični kos ali risbo (Path); datoteka je samo za branje (04d-2).</summary>
+    public const string OpenLibraryDocument = "OpenLibraryDocument";
 }
 
 /// <summary>

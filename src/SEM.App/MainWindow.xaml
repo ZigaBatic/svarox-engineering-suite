@@ -451,6 +451,89 @@
             </DockPanel>
         </DataTemplate>
 
+        <DataTemplate DataType="{x:Type vm:LibraryViewModel}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                    <TextBlock Text="Knjižnica" Style="{StaticResource PageTitle}" Margin="0,0,16,0" />
+                    <Button Content="Osveži" Command="{Binding RefreshCommand}" VerticalAlignment="Top" Margin="0,0,16,0" />
+                    <CheckBox Content="Pokaži nadomeščene (samo ogled)" IsChecked="{Binding ShowSuperseded}" VerticalAlignment="Center" />
+                </StackPanel>
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="160" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" VerticalContentAlignment="Center"
+                             ToolTip="Iskanje po ERP številki, opisu, gabaritih, materialu, postopku ali razvojni številki" />
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding GroupFilters}" SelectedItem="{Binding GroupFilter}" DisplayMemberPath="Display" />
+                </Grid>
+                <TextBox DockPanel.Dock="Bottom" Text="{Binding Message, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" Margin="0,8,0,0"
+                         MinHeight="44" FontFamily="Consolas" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="420" />
+                    </Grid.ColumnDefinitions>
+                    <DockPanel Margin="0,0,12,0">
+                        <TextBlock DockPanel.Dock="Bottom" Text="{Binding Summary}" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" />
+                        <ListView ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}">
+                            <ListView.ItemContainerStyle>
+                                <Style TargetType="ListViewItem">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsSuperseded}" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+                                            <Setter Property="FontStyle" Value="Italic" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ListView.ItemContainerStyle>
+                            <ListView.View>
+                                <GridView>
+                                    <GridViewColumn Header="ERP" Width="65" DisplayMemberBinding="{Binding Erp}" />
+                                    <GridViewColumn Header="Rev." Width="40" DisplayMemberBinding="{Binding Revision}" />
+                                    <GridViewColumn Header="Opis" Width="170" DisplayMemberBinding="{Binding DescriptionSlo}" />
+                                    <GridViewColumn Header="Gabariti" Width="120" DisplayMemberBinding="{Binding Gabariti}" />
+                                    <GridViewColumn Header="Material" Width="110" DisplayMemberBinding="{Binding Material}" />
+                                    <GridViewColumn Header="Postopek" Width="90" DisplayMemberBinding="{Binding Process}" />
+                                    <GridViewColumn Header="Skupina" Width="55" DisplayMemberBinding="{Binding Group}" />
+                                    <GridViewColumn Header="Izdan" Width="80" DisplayMemberBinding="{Binding Released}" />
+                                    <GridViewColumn Header="Stanje" Width="130" DisplayMemberBinding="{Binding State}" />
+                                </GridView>
+                            </ListView.View>
+                        </ListView>
+                    </DockPanel>
+
+                    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" IsEnabled="{Binding HasSelection}">
+                        <StackPanel Margin="8">
+                            <WrapPanel Margin="0,0,0,8">
+                                <Button Content="Vstavi v sestav" Command="{Binding PlaceCommand}" Margin="0,0,8,4"
+                                        ToolTip="Kos se v Inventorju pojavi na kurzorju v aktivnem sestavu (Place Component)" />
+                                <Button Content="Odpri v Inventorju" Command="{Binding OpenModelCommand}" Margin="0,0,8,4"
+                                        ToolTip="Odpre model (samo za branje)" />
+                                <Button Content="Odpri risbo" Command="{Binding OpenDrawingCommand}" Margin="0,0,8,4" />
+                                <Button Content="Odpri mapo" Command="{Binding OpenFolderCommand}" Margin="0,0,8,4" />
+                            </WrapPanel>
+                            <ItemsControl ItemsSource="{Binding Details}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,1">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="90" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Name}" Foreground="{StaticResource MutedBrush}" />
+                                            <TextBox Grid.Column="1" Text="{Binding Value, Mode=OneWay}" IsReadOnly="True" BorderThickness="0"
+                                                     Background="Transparent" TextWrapping="Wrap" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </DockPanel>
+        </DataTemplate>
+
         <DataTemplate DataType="{x:Type vm:ImportProjectViewModel}">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel MaxWidth="950" HorizontalAlignment="Left">

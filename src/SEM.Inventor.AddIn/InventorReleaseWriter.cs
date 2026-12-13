@@ -19,12 +19,13 @@ internal sealed class InventorReleaseWriter(global::Inventor.Application invento
 
     public const string GabaritiRule = "Gabariti";
 
-    public void Write(ReleaseCadJob job)
+    public ReleaseCadOutput Write(ReleaseCadJob job)
     {
         var silent = inventor.SilentOperation;
         var events = ilogic.RulesOnEventsEnabled;
         inventor.SilentOperation = true;
         ilogic.RulesOnEventsEnabled = false;   // D32: pravila na dogodkih ne posegajo v izdajo; Gabariti se zažene izrecno
+        string? gabariti = null;
         try
         {
             // 1. Model: kopija v knjižnico, iProperties samo v kopiji.
@@ -35,7 +36,6 @@ internal sealed class InventorReleaseWriter(global::Inventor.Application invento
                 SetReleaseProperties(copy, job);
                 // Gabariti (obvezni, D32): obstoječe zunanje pravilo na končni geometriji kopije.
                 ilogic.RunExternalRule(copy, GabaritiRule);
-                string? gabariti = null;
                 try { gabariti = Convert.ToString(copy.PropertySets[Custom]["Gabariti"].Value)?.Trim(); }
                 catch (COMException) { }
                 if (string.IsNullOrEmpty(gabariti))
@@ -67,6 +67,7 @@ internal sealed class InventorReleaseWriter(global::Inventor.Application invento
                 }
                 finally { drawing.Close(true); }
             }
+            return new ReleaseCadOutput(gabariti);
         }
         finally
         {

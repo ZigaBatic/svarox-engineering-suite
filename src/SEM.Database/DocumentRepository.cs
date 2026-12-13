@@ -107,18 +107,19 @@ public sealed class DocumentRepository
             SELECT @revisionId, @documentId, @revisionNumber, @previousRevisionId, StatusID, @changeDescription, @now, @user FROM RevisionStatuses WHERE Code = @statusCode
             """, new { revisionId, documentId, revisionNumber, previousRevisionId, changeDescription, statusCode, now, user }, tx);
 
-    /// <summary>Izdana revizija (D32): status Izdan, kdo je izdal in potrdil, lokacija v knjižnici.</summary>
+    /// <summary>Izdana revizija (D32): status Izdan, kdo je izdal in potrdil, lokacija v knjižnici, lastnosti za stran Knjižnica (0005).</summary>
     public void InsertReleasedRevision(DbConnection c, DbTransaction tx, string revisionId, string documentId, string changeDescription,
         string releasedBy, string approvedBy, string mfgApprovedBy, string libraryRootKey, string libraryRelativePath, string user, string now,
-        int revisionNumber = 1, string? previousRevisionId = null)
+        int revisionNumber = 1, string? previousRevisionId = null, string? gabariti = null, string? material = null, string? postopekIzdelave = null)
     {
         var n = c.Execute("""
             INSERT INTO DocumentRevisions (RevisionID, DocumentID, RevisionNumber, PreviousRevisionID, StatusID, ChangeDescription, ReleasedAt, ReleasedBy, ApprovedBy, MfgApprovedBy,
-                                           LibraryRootKey, LibraryRelativePath, CreatedAt, CreatedBy)
+                                           LibraryRootKey, LibraryRelativePath, Gabariti, Material, PostopekIzdelave, CreatedAt, CreatedBy)
             SELECT @revisionId, @documentId, @revisionNumber, @previousRevisionId, StatusID, @changeDescription, @now, @releasedBy, @approvedBy, @mfgApprovedBy,
-                   @libraryRootKey, @libraryRelativePath, @now, @user
+                   @libraryRootKey, @libraryRelativePath, @gabariti, @material, @postopekIzdelave, @now, @user
             FROM RevisionStatuses WHERE Code = 'RELEASED'
-            """, new { revisionId, documentId, revisionNumber, previousRevisionId, changeDescription, releasedBy, approvedBy, mfgApprovedBy, libraryRootKey, libraryRelativePath, now, user }, tx);
+            """, new { revisionId, documentId, revisionNumber, previousRevisionId, changeDescription, releasedBy, approvedBy, mfgApprovedBy, libraryRootKey, libraryRelativePath,
+                       gabariti, material, postopekIzdelave, now, user }, tx);
         if (n != 1) throw new InvalidOperationException("Status RELEASED ne obstaja.");
     }
 
@@ -246,6 +247,37 @@ public sealed class DocumentRepository
                 """, new { id = Guid.NewGuid().ToString(), projectId, revisionId, linkType, now, user }, tx);
     }
 
+    /// <summary>
+    /// Knjižnica (04d-2): izdani ERP dokumenti z zadnjo revizijo. Nadomeščeni (zaklenjeni) samo, če <paramref name="includeSuperseded"/>.
+    /// </summary>
+    public IReadOnlyList<LibraryRow> LibraryItems(DbConnection c, bool includeSuperseded) =>
+        c.Query<LibraryRow>("""
+            SELECT d.DocumentID, d.ErpNumber, d.DevelopmentNumber, t.Code AS TypeCode, d.Description_SLO, d.Description_ENG,
+                   d.LockedForNewUse, p.ProjectNumber AS OriginProjectNumber,
+                   r.RevisionID, r.RevisionNumber, s.Code AS StatusCode, r.ReleasedAt, r.ReleasedBy, r.ApprovedBy, r.MfgApprovedBy,
+                   r.LibraryRootKey, r.LibraryRelativePath, r.Gabariti, r.Material, r.PostopekIzdelave,
+                   sup.ErpNumber AS Supersedes,
+                   (SELECT n.ErpNumber FROM Documents n WHERE n.SupersedesDocumentID = d.DocumentID) AS SupersededBy
+            FROM Documents d
+            JOIN DocumentTypes t ON t.TypeID = d.TypeID
+            JOIN DocumentRevisions r ON r.DocumentID = d.DocumentID
+                 AND r.RevisionNumber = (SELECT MAX(RevisionNumber) FROM DocumentRevisions WHERE DocumentID = d.DocumentID)
+            JOIN RevisionStatuses s ON s.StatusID = r.StatusID
+            LEFT JOIN Projects p ON p.ProjectID = d.OriginProjectID
+            LEFT JOIN Documents sup ON sup.DocumentID = d.SupersedesDocumentID
+            WHERE d.ErpNumber IS NOT NULL
+              AND ((d.LockedForNewUse = 0 AND s.Code = 'RELEASED') OR @includeSuperseded = 1)
+            ORDER BY d.ErpNumber
+            """, new { includeSuperseded = includeSuperseded ? 1 : 0 }).ToList();
+
+    /// <summary>Vse revizije dokumenta (zgodovina na strani Knjižnica).</summary>
+    public IReadOnlyList<RevisionHistoryRow> RevisionHistory(DbConnection c, string documentId) =>
+        c.Query<RevisionHistoryRow>("""
+            SELECT r.RevisionNumber, s.Name_SLO AS StatusName, r.ReleasedAt, r.ReleasedBy, r.ChangeDescription
+            FROM DocumentRevisions r JOIN RevisionStatuses s ON s.StatusID = r.StatusID
+            WHERE r.DocumentID = @documentId ORDER BY r.RevisionNumber
+            """, new { documentId }).ToList();
+
     /// <summary>Prikazno ime uporabnika = polno ime iz Inventorja (D32). Vrne true, če se je spremenilo.</summary>
     public bool UpdateDisplayName(DbConnection c, string account, string displayName, string now) =>
         c.Execute("""
@@ -259,6 +291,45 @@ public sealed class DocumentRepository
 }
 
 public sealed record UserRow(string WindowsAccount, string DisplayName);
+
+/// <summary>Izdan kos v knjižnici (04d-2).</summary>
+public sealed class LibraryRow
+{
+    public string DocumentID { get; init; } = "";
+    public string ErpNumber { get; init; } = "";
+    public string? DevelopmentNumber { get; init; }
+    public string TypeCode { get; init; } = "";
+    public string? Description_SLO { get; init; }
+    public string? Description_ENG { get; init; }
+    public bool LockedForNewUse { get; init; }
+    public string? OriginProjectNumber { get; init; }
+    public string RevisionID { get; init; } = "";
+    public int RevisionNumber { get; init; }
+    public string StatusCode { get; init; } = "";
+    public string? ReleasedAt { get; init; }
+    public string? ReleasedBy { get; init; }
+    public string? ApprovedBy { get; init; }
+    public string? MfgApprovedBy { get; init; }
+    public string? LibraryRootKey { get; init; }
+    public string? LibraryRelativePath { get; init; }
+    public string? Gabariti { get; init; }
+    public string? Material { get; init; }
+    public string? PostopekIzdelave { get; init; }
+    public string? Supersedes { get; init; }
+    public string? SupersededBy { get; init; }
+
+    /// <summary>Veljaven kos – sme se vstaviti v nov sestav.</summary>
+    public bool IsValid => !LockedForNewUse && StatusCode == "RELEASED";
+}
+
+public sealed class RevisionHistoryRow
+{
+    public int RevisionNumber { get; init; }
+    public string StatusName { get; init; } = "";
+    public string? ReleasedAt { get; init; }
+    public string? ReleasedBy { get; init; }
+    public string? ChangeDescription { get; init; }
+}
 
 /// <summary>Zapis o spremembi SP-nnnn (D35).</summary>
 public sealed class ChangeRecordRow
