@@ -39,6 +39,7 @@ public sealed class DocumentsViewModel : PageViewModel
         RefreshCommand = new RelayCommand(Load);
         CheckAllCommand = new RelayCommand(CheckAll);
         OpenFolderCommand = new RelayCommand(OpenFolder, () => Files.Count > 0);
+        StartRevisionCommand = new RelayCommand(StartRevision, () => Selected?.Row is { ErpNumber: null, StatusCode: "RELEASED" });
     }
 
     public ObservableCollection<DocumentItem> Items { get; } = [];
@@ -49,6 +50,7 @@ public sealed class DocumentsViewModel : PageViewModel
     public IRelayCommand RefreshCommand { get; }
     public IRelayCommand CheckAllCommand { get; }
     public IRelayCommand OpenFolderCommand { get; }
+    public IRelayCommand StartRevisionCommand { get; }
 
     public string Search { get => _search; set { if (SetProperty(ref _search, value)) ApplyFilter(); } }
     public FilterOption? ProjectFilter { get => _projectFilter; set { if (SetProperty(ref _projectFilter, value)) ApplyFilter(); } }
@@ -129,6 +131,9 @@ public sealed class DocumentsViewModel : PageViewModel
             if (d.DevelopmentNumber is not null) Details.Add(new("Razvojna št.", d.DevelopmentNumber));
             if (d.ErpNumber is null && service.ReleasedAs(d.DocumentNumber) is { Count: > 0 } released)
                 Details.Add(new("Izdan kot", string.Join(", ", released)));
+            if (d.LockedForNewUse) Details.Add(new("Zaklenjen", "da – nadomeščen, ne uporabljaj v novih projektih"));
+            foreach (var ch in service.Changes(d.DocumentID))
+                Details.Add(new(ch.ChangeNumber, $"{(ch.Kind == "INTERCHANGEABLE" ? "zamenljiva (II)" : "nezamenljiva (I)")} – {ch.Reason}: {ch.Description}  [{ch.CreatedAt[..10]}]"));
             Details.Add(new("Projekt", d.OriginProjectNumber ?? "–"));
             var states = service.ModelStates(d.RevisionID);
             Details.Add(new("Model States", states.Count == 0 ? "–" : string.Join(", ", states)));
@@ -137,6 +142,22 @@ public sealed class DocumentsViewModel : PageViewModel
                 Files.Add(ToItem(service, f));
         }
         OpenFolderCommand.NotifyCanExecuteChanged();
+        StartRevisionCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>04c: izdan razvojni dokument nazaj v razvoj (enako kot gumb »Nova revizija« v Inventorju; datoteke se ne spremenijo).</summary>
+    private void StartRevision()
+    {
+        var d = Selected?.Row;
+        if (d is null) return;
+        if (System.Windows.MessageBox.Show($"Začnem novo revizijo kosa {d.DocumentNumber}?\n\nV registru se kos vrne v razvoj. Datoteke se ne spremenijo.\n" +
+                "Nato kos v Inventorju popravi, shrani, Registriraj in Izdaj (vprašalnik spremembe).", "Nova revizija",
+                System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question) != System.Windows.MessageBoxResult.Yes) return;
+        var projects = new ProjectOpenService(_s.Paths, _s.Database);
+        var service = new DocumentReleaseService(_s.Configuration, _s.Paths, _s.Database, projects, _s.Audit, _s.Logger);
+        var r = service.StartRevision(d.DocumentNumber, _s.User.Account);
+        Message = r.IsSuccess ? $"{d.DocumentNumber}: revizija {r.Value} je v razvoju." : r.Error!.Message;
+        Load();
     }
 
     private static DocumentFileItem ToItem(DocumentRegisterService service, DocumentFileRow f)

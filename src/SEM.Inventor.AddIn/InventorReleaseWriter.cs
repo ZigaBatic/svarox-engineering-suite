@@ -63,6 +63,49 @@ internal sealed class InventorReleaseWriter(global::Inventor.Application invento
         }
     }
 
+    /// <summary>
+    /// Stare knjižnične datoteke ob spremembi (D17): Status = Superseded, Nadomescen_z; arhivirana risba se preusmeri na arhivirani model.
+    /// Geometrija se ne spreminja. Modeli pred risbami (risba ob odprtju naloži že označen model).
+    /// </summary>
+    public void MarkSuperseded(IReadOnlyList<SupersedeFile> files)
+    {
+        var silent = inventor.SilentOperation;
+        inventor.SilentOperation = true;
+        try
+        {
+            foreach (var f in files)
+            {
+                var doc = inventor.Documents.Open(f.File, false);
+                try
+                {
+                    if (f.RetargetFrom is not null && f.RetargetTo is not null)
+                    {
+                        var replaced = 0;
+                        foreach (DocumentDescriptor dd in doc.ReferencedDocumentDescriptors)
+                        {
+                            var fd = dd.ReferencedFileDescriptor;
+                            if (string.Equals(fd.FullFileName, f.RetargetFrom, StringComparison.OrdinalIgnoreCase))
+                            {
+                                fd.ReplaceReference(f.RetargetTo);
+                                replaced++;
+                            }
+                        }
+                        if (replaced == 0)
+                            throw new InvalidOperationException($"Arhivirana risba {System.IO.Path.GetFileName(f.File)} se ne sklicuje na {System.IO.Path.GetFileName(f.RetargetFrom)}.");
+                    }
+                    doc.PropertySets[DesignTracking].ItemByPropId[UserStatus].Value = "Superseded";
+                    Set(doc, Custom, "Nadomescen_z", f.SupersededBy, add: true);
+                    doc.Save();
+                }
+                finally { doc.Close(true); }
+            }
+        }
+        finally
+        {
+            inventor.SilentOperation = silent;
+        }
+    }
+
     // Design Tracking PropId (PropertiesForDesignTrackingPropertiesEnum v interop).
     private const int CheckedBy = 10, DateChecked = 11, EngrApprovedBy = 12, DateEngrApproved = 13;
     private const int UserStatus = 17, MfgApprovedBy = 34, DateMfgApproved = 35, DesignStatus = 40;
@@ -89,9 +132,11 @@ internal sealed class InventorReleaseWriter(global::Inventor.Application invento
             throw new InvalidOperationException("Design State ni bilo mogoče nastaviti na Released.");
 
         Set(doc, DesignTracking, "Part Number", job.ErpNumber, add: false);
-        Set(doc, Summary, "Revision Number", "1", add: false);
+        Set(doc, Summary, "Revision Number", job.RevisionNumber.ToString(System.Globalization.CultureInfo.InvariantCulture), add: false);
         Set(doc, Custom, "ERP_koda", job.ErpNumber, add: true);
         Set(doc, Custom, "Razvojna_stevilka", job.DevelopmentNumber, add: true);
+        // Nezamenljiva sprememba (D17): katero ERP številko kos nadomešča; sicer prazno (kopija iz razvojnega kosa ne sme podedovati stare vrednosti).
+        Set(doc, Custom, "Nadomesca", job.Supersedes ?? "", add: true);
     }
 
     private static void Set(Document doc, string set, string name, string value, bool add)

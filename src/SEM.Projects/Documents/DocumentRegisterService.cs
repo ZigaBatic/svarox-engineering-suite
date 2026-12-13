@@ -126,7 +126,14 @@ public sealed class DocumentRegisterService(
             {
                 revisionId = existing.RevisionID;
                 _repo.UpdateDescriptions(c, tx, existing.DocumentID, slo, eng, user, now);
-                if (existing.RevisionNumber != revisionNumber)
+                if (existing.PreviousRevisionID is not null)
+                {
+                    // Revizijo po »Nova revizija« vodi register (04c) – Revision Number v razvojnem CAD se ne upošteva.
+                    if (existing.RevisionNumber != revisionNumber)
+                        warnings.Add($"{number}: Revision Number v CAD ({revisionNumber}) ≠ register (rev. {existing.RevisionNumber}) – velja register.");
+                    revisionNumber = existing.RevisionNumber;
+                }
+                else if (existing.RevisionNumber != revisionNumber)
                     _repo.UpdateRevisionNumber(c, tx, revisionId, revisionNumber, user, now);
                 _repo.ClearRevisionDetails(c, tx, revisionId);
                 updated.Add(new(number, file, $"rev. {revisionNumber}"));
@@ -182,6 +189,13 @@ public sealed class DocumentRegisterService(
     {
         using var c = database.OpenConnection();
         return _repo.Files(c, revisionId);
+    }
+
+    /// <summary>Zapisi o spremembah dokumenta (D35).</summary>
+    public IReadOnlyList<ChangeRecordRow> Changes(string documentId)
+    {
+        using var c = database.OpenConnection();
+        return _repo.Changes(c, documentId);
     }
 
     /// <summary>ERP dokumenti, izdani iz razvojne številke (D32).</summary>

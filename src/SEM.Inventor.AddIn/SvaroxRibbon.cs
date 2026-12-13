@@ -40,6 +40,9 @@ internal sealed class SvaroxRibbon(global::Inventor.Application inventor, AddInC
         var release = AddButton("Izdaj", "id_SvaroxRelease",
             "Izdaj odprti razvojni kos v knjižnico: ERP številka, kopija modela in risbe v 01_Master_modeli. Razvojne datoteke se ne spremenijo.",
             Icons.Create(Icons.Lock, Icons.Red), _ => Commands.ReleaseDocument(context));
+        var revision = AddButton("Nova revizija", "id_SvaroxRevision",
+            "Začni novo revizijo izdanega razvojnega kosa (v registru nazaj v razvoj). Datoteke se ne spremenijo.",
+            Icons.Create(Icons.Edit, Icons.Orange), _ => Commands.StartRevision(context));
         var diagnostics = AddButton("Diagnostika", "id_SvaroxDiagnostics",
             "Diagnostika Add-Ina: Inventor, konfiguracija, baza, aktivni projekt, Application Options.",
             Icons.Create(Icons.Diagnostics, Icons.Green), _ => Commands.ShowDiagnostics(context));
@@ -58,6 +61,7 @@ internal sealed class SvaroxRibbon(global::Inventor.Application inventor, AddInC
                 panel.CommandControls.AddButton(references, true, true, "", false);
                 panel.CommandControls.AddButton(register, true, true, "", false);
                 panel.CommandControls.AddButton(release, true, true, "", false);
+                panel.CommandControls.AddButton(revision, true, true, "", false);
                 panel.CommandControls.AddButton(diagnostics, true, true, "", false);
                 _ribbonsWithTab.Add(name);
             }

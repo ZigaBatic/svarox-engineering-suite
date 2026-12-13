@@ -53,5 +53,6 @@ CI: `.github/workflows/build.yml` (Windows, build + test + publish) ob vsakem pu
 - Odprto za kasneje: ikona logotipa na belem ozadju (zdaj slabo vidna v temni temi), O-20 projektni urejevalnik lastnosti.
 - Faza 04 (Library and Revision Management) v teku – odločitve D15/D18 posodobljeni, D32 (izdaja s potrjevalcem in risbo), D33 (testni profil), O-21 (orodja za zvijanje). 04a register dokumentov (gumb »Registriraj« v Add-Inu, stran »Dokumenti«, SHA-256) – ročni test 13. 12. 2026 uspešen na R20_0002.
 - 04b izdaja kosa v knjižnico (gumb »Izdaj«, D32: ERP številka, kopija modela + obvezne risbe, iProperties Status Released, potrjevalec Eng./Mfg., migracija 0003) in testni profil D33 (`tools\Start-TestProfile.ps1`, `C:\SVAROX_Test`) – ročni test 13. 12. 2026 v testnem profilu uspešen (000001–000003).
-- Naslednje: 04c nova revizija (D17) – predlog: Revision Number = 2, iProperty `Nadomesca`, ukaz v Add-Inu in na strani Dokumenti (še potrditi).
+- 04c-1 nova revizija po pravilu FFF (D17 spremenjen), vprašalnik spremembe SP-nnnn (D35, `docs/CHANGE_CHECKLIST.md` v0.1 osnutek), migracija 0004, arhiv `_Revizije`, stare datoteke Status = Superseded – ročni test 13. 12. 2026 v testnem profilu uspešen.
+- Naslednje: 04c-2 dokument o spremembi (.docx iz predloge + PDF prek Worda), 04c-3 prikaz zgodovine; D34 zamrznjena kopija ob zaključku strankinega projekta.
 - Ideje za prihodnost: O-20 urejevalnik lastnosti, O-21 orodja za zvijanje, O-22 samodejna risba, O-23 standardni kosi s spletnih katalogov.

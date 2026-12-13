@@ -440,7 +440,11 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <Button Content="Odpri mapo" Command="{Binding OpenFolderCommand}" HorizontalAlignment="Left" Margin="0,4,0,0" />
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                <Button Content="Odpri mapo" Command="{Binding OpenFolderCommand}" Margin="0,0,8,0" />
+                                <Button Content="Nova revizija" Command="{Binding StartRevisionCommand}"
+                                        ToolTip="Izdan razvojni kos nazaj v razvoj (naslednja revizija). Datoteke se ne spremenijo." />
+                            </StackPanel>
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>

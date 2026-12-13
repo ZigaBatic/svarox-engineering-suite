@@ -398,16 +398,21 @@ internal static class Commands
         var plan = service.Prepare(DocumentReader.Read(doc), DirectReferences(doc));
 
         // Razvojna risba mora biti zaprta – sicer bi preusmeritev spremenila dokument, ki ga ima uporabnik odprtega.
-        if (plan.SourceDrawing is not null)
+        // Pri spremembi tudi knjižnični datoteki veljavne izdaje (zamenljiva sprememba ju premakne v _Revizije).
+        var mustBeClosed = new[] { plan.SourceDrawing }.Concat(plan.CurrentReleaseFiles ?? []).OfType<string>().ToList();
+        foreach (global::Inventor.Document open in inv.Documents)
         {
-            foreach (global::Inventor.Document open in inv.Documents)
-            {
-                if (string.Equals(open.FullFileName, plan.SourceDrawing, StringComparison.OrdinalIgnoreCase))
-                {
-                    plan = plan with { Errors = [.. plan.Errors, $"Risba {Path.GetFileName(plan.SourceDrawing)} je odprta v Inventorju – zapri jo."] };
-                    break;
-                }
-            }
+            var hit = mustBeClosed.FirstOrDefault(f => string.Equals(open.FullFileName, f, StringComparison.OrdinalIgnoreCase));
+            if (hit is not null)
+                plan = plan with { Errors = [.. plan.Errors, $"{Path.GetFileName(hit)} je odprt v Inventorju – zapri ga."] };
+        }
+
+        ChangeInput? change = null;
+        if (plan.IsChange && plan.CanRelease)
+        {
+            using var changeForm = new ChangeForm(plan);
+            if (changeForm.ShowDialog(Dialogs.OwnerOf(inv.MainFrameHWND)) != System.Windows.Forms.DialogResult.OK) return;
+            change = changeForm.Input();
         }
 
         // Polno ime iz Inventorja (Application Options → General → User name) – Checked By in prikazno ime v registru.
@@ -417,22 +422,57 @@ internal static class Commands
         else
             service.UpdateUserName(context.User.Account, userName);
 
-        using var form = new ReleaseForm(plan, service.Approvers(), service.ManufacturingApprovers(), context.User.Account, userName);
+        using var form = new ReleaseForm(plan, service.Approvers(), service.ManufacturingApprovers(), context.User.Account, userName, change);
         if (form.ShowDialog(Dialogs.OwnerOf(inv.MainFrameHWND)) != System.Windows.Forms.DialogResult.OK || !plan.CanRelease) return;
-        if (!Dialogs.Confirm($"Izdam {plan.Document!.DocumentNumber} v knjižnico?\n\nDodeli se ERP številka (predvidoma {plan.NextErp}), " +
-                             "ustvarita se knjižnični model" + (plan.SourceDrawing is null ? "" : " in risba") + ". Dejanja ni mogoče razveljaviti v programu."))
+        var what = change?.Decision == ChangeKind.Interchangeable
+            ? $"Nova revizija {plan.CurrentRelease!.DocumentNumber} rev. {plan.CurrentRelease.RevisionNumber + 1}; prejšnja se premakne v _Revizije."
+            : $"Dodeli se ERP številka (predvidoma {plan.NextErp})" + (plan.CurrentRelease is null ? "." : $", ki nadomesti {plan.CurrentRelease.DocumentNumber}.");
+        if (!Dialogs.Confirm($"Izdam {plan.Document!.DocumentNumber} v knjižnico?\n\n{what}\nUstvarita se knjižnični model in risba. Dejanja ni mogoče razveljaviti v programu."))
             return;
 
         var approval = new ReleaseApproval(form.Approver!, form.ApproverName!, userName, form.MfgApprover!, form.ChangeDescription);
-        var result = service.Release(plan, approval, new InventorReleaseWriter(inv, doc), context.User.Account);
+        var result = service.Release(plan, approval, new InventorReleaseWriter(inv, doc), context.User.Account, change);
         if (!result.IsSuccess)
         {
             Dialogs.Warning(result.Error!.Message);
             return;
         }
         var r = result.Value!;
-        Dialogs.Info($"Izdano: {r.DevelopmentNumber} → {r.ErpNumber}\n\nModel: {r.TargetModel}" + (r.TargetDrawing is null ? "" : $"\nRisba: {r.TargetDrawing}") +
+        Dialogs.Info($"Izdano: {r.DevelopmentNumber} → {r.ErpNumber} rev. {r.RevisionNumber}" + (r.ChangeNumber is null ? "" : $"   ({r.ChangeNumber})") +
+                     $"\n\nModel: {r.TargetModel}" + (r.TargetDrawing is null ? "" : $"\nRisba: {r.TargetDrawing}") +
+                     (r.Archived is { Count: > 0 } a ? "\n\nPrejšnja revizija:\n" + string.Join("\n", a) : "") +
                      "\n\nRazvojne datoteke so nespremenjene. Razvojni dokument ima v registru status Izdan.");
+    }
+
+    /// <summary>04c: »Nova revizija« – izdan razvojni kos se v registru vrne v razvoj (datoteke se ne spremenijo).</summary>
+    public static void StartRevision(AddInContext context)
+    {
+        var doc = context.Inventor.ActiveDocument;
+        if (doc is null || doc.DocumentType != DocumentTypeEnum.kPartDocumentObject || string.IsNullOrEmpty(doc.FullFileName))
+        {
+            Dialogs.Info("Odpri izdan razvojni kos (.ipt), za katerega začenjaš novo revizijo.");
+            return;
+        }
+        context.ReloadConfiguration();
+        if (context.ProfileError is not null)
+        {
+            Dialogs.Warning(context.ProfileError);
+            return;
+        }
+        var probe = DatabaseProbe.Probe(context.DatabaseFile);
+        if (!probe.Ok)
+        {
+            Dialogs.Warning($"Register ni dosegljiv.\n\n{probe.Error}");
+            return;
+        }
+        var number = Path.GetFileNameWithoutExtension(doc.FullFileName);
+        if (!Dialogs.Confirm($"Začnem novo revizijo kosa {number}?\n\nV registru se kos vrne v razvoj (naslednja revizija). Datoteke se ne spremenijo.\n" +
+                             "Nato kos popravi, shrani, Registriraj in Izdaj – izdaja odpre vprašalnik spremembe."))
+            return;
+        var service = new DocumentReleaseService(context.Configuration, context.Paths, context.WritableDatabase(), context.ProjectService(), context.AuditTrail(), context.Logger);
+        var result = service.StartRevision(number, context.User.Account);
+        if (result.IsSuccess) Dialogs.Info($"{number}: revizija {result.Value} je v razvoju.");
+        else Dialogs.Warning(result.Error!.Message);
     }
 
     private static List<string> DirectReferences(global::Inventor.Document d)

@@ -13,7 +13,8 @@ internal sealed class ReleaseForm : Form
     private readonly TextBox _description = new() { Dock = DockStyle.Fill, Multiline = true, Height = 54, ScrollBars = ScrollBars.Vertical };
     private readonly Button _release = new() { Text = "Izdaj v knjižnico", AutoSize = true, DialogResult = DialogResult.OK };
 
-    public ReleaseForm(ReleasePlan plan, IReadOnlyList<UserRow> approvers, IReadOnlyList<string> mfgApprovers, string currentUser, string currentUserName)
+    public ReleaseForm(ReleasePlan plan, IReadOnlyList<UserRow> approvers, IReadOnlyList<string> mfgApprovers, string currentUser, string currentUserName,
+        ChangeInput? change = null)
     {
         Text = "SVAROX – Izdaja v knjižnico";
         Size = new Size(780, 680);
@@ -32,9 +33,17 @@ internal sealed class ReleaseForm : Form
         }
         Row("Razvojni kos", doc is null ? "–" : $"{doc.DocumentNumber}   {doc.Description_SLO}");
         Row("Projekt", plan.Project is null ? "–" : $"{plan.Project.ProjectNumber} – {plan.Project.Title}");
-        Row("ERP številka", plan.NextErp is null ? "–" : $"{plan.NextErp}   (predlog – dokončno se dodeli ob izdaji)");
-        Row("Model v knjižnico", plan.TargetFolder is null || plan.NextErp is null ? "–" : Path.Combine(plan.TargetFolder, plan.NextErp + ".ipt"));
-        Row("Risba v knjižnico", plan.SourceDrawing is null || plan.TargetFolder is null ? "– (kos nima risbe)" : Path.Combine(plan.TargetFolder, plan.NextErp + ".idw"));
+        var current = plan.CurrentRelease;
+        var interchangeable = change?.Decision == ChangeKind.Interchangeable && current is not null;
+        var erp = interchangeable ? current!.ErpNumber : plan.NextErp;
+        if (current is not null && change is not null)
+            Row("Sprememba", $"{ChangeChecklist.KindText(change.Decision)}   (veljavna izdaja {current.DocumentNumber} rev. {current.RevisionNumber})");
+        Row("ERP številka", erp is null ? "–" : interchangeable
+            ? $"{erp}   rev. {current!.RevisionNumber + 1}   (prejšnja revizija → _Revizije\\{erp}_R{current.RevisionNumber}.ipt/.idw)"
+            : $"{erp}   rev. 1   (predlog – dokončno se dodeli ob izdaji)" + (current is null ? "" : $"   nadomešča {current.DocumentNumber} (ta se zaklene za nove projekte)"));
+        Row("Model v knjižnico", plan.TargetFolder is null || erp is null ? "–" : Path.Combine(plan.TargetFolder, erp + ".ipt"));
+        Row("Risba v knjižnico", plan.SourceDrawing is null || plan.TargetFolder is null ? "– (kos nima risbe)" : Path.Combine(plan.TargetFolder, erp + ".idw"));
+        if (change is not null) Row("Zapis o spremembi", "SP-nnnn (številka se dodeli ob izdaji)");
         Row("V kopiji se nastavi", "Part Number = ERP, ERP_koda = ERP, Razvojna_stevilka = razvojna številka, Revision Number = 1; " +
                                    "Status: Released, Design State = Released, imena in datumi izdaje");
         Row("Izdal (Checked By)", string.IsNullOrWhiteSpace(currentUserName) ? "– (nastavi User name v Inventorju)" : currentUserName);
@@ -50,7 +59,7 @@ internal sealed class ReleaseForm : Form
         _approver.SelectedItem = _approver.Items.Cast<ApproverItem>().FirstOrDefault(i => string.Equals(i.User.WindowsAccount, currentUser, StringComparison.OrdinalIgnoreCase));
         foreach (var m in mfgApprovers) _mfg.Items.Add(m);
         if (_mfg.Items.Count > 0) _mfg.SelectedIndex = 0;
-        _description.Text = "Prva izdaja";
+        _description.Text = change?.Description.Trim() is { Length: > 0 } d ? d : "Prva izdaja";
 
         var checks = new TextBox
         {

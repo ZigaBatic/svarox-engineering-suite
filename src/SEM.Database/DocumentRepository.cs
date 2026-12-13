@@ -17,6 +17,7 @@ public sealed class DocumentListRow
     public string? OriginProjectNumber { get; init; }
     public bool LockedForNewUse { get; init; }
     public string RevisionID { get; init; } = "";
+    public string? PreviousRevisionID { get; init; }
     public int RevisionNumber { get; init; }
     public string StatusCode { get; init; } = "";
     public string StatusName { get; init; } = "";
@@ -44,7 +45,7 @@ public sealed class DocumentRepository
     private const string DocumentSelect = """
         SELECT d.DocumentID, d.DocumentNumber, d.ErpNumber, d.DevelopmentNumber, t.Code AS TypeCode,
                d.Description_SLO, d.Description_ENG, d.OriginProjectID, p.ProjectNumber AS OriginProjectNumber,
-               d.LockedForNewUse, r.RevisionID, r.RevisionNumber, s.Code AS StatusCode, s.Name_SLO AS StatusName,
+               d.LockedForNewUse, r.RevisionID, r.PreviousRevisionID, r.RevisionNumber, s.Code AS StatusCode, s.Name_SLO AS StatusName,
                d.CreatedAt, d.ModifiedAt
         FROM Documents d
         JOIN DocumentTypes t ON t.TypeID = d.TypeID
@@ -99,22 +100,25 @@ public sealed class DocumentRepository
             WHERE DocumentID = @documentId
             """, new { documentId, descriptionSlo, descriptionEng, now, user }, tx);
 
-    public void InsertRevision(DbConnection c, DbTransaction tx, string revisionId, string documentId, int revisionNumber, string statusCode, string user, string now) =>
+    public void InsertRevision(DbConnection c, DbTransaction tx, string revisionId, string documentId, int revisionNumber, string statusCode, string user, string now,
+        string? previousRevisionId = null, string? changeDescription = null) =>
         c.Execute("""
-            INSERT INTO DocumentRevisions (RevisionID, DocumentID, RevisionNumber, StatusID, CreatedAt, CreatedBy)
-            SELECT @revisionId, @documentId, @revisionNumber, StatusID, @now, @user FROM RevisionStatuses WHERE Code = @statusCode
-            """, new { revisionId, documentId, revisionNumber, statusCode, now, user }, tx);
+            INSERT INTO DocumentRevisions (RevisionID, DocumentID, RevisionNumber, PreviousRevisionID, StatusID, ChangeDescription, CreatedAt, CreatedBy)
+            SELECT @revisionId, @documentId, @revisionNumber, @previousRevisionId, StatusID, @changeDescription, @now, @user FROM RevisionStatuses WHERE Code = @statusCode
+            """, new { revisionId, documentId, revisionNumber, previousRevisionId, changeDescription, statusCode, now, user }, tx);
 
     /// <summary>Izdana revizija (D32): status Izdan, kdo je izdal in potrdil, lokacija v knjižnici.</summary>
     public void InsertReleasedRevision(DbConnection c, DbTransaction tx, string revisionId, string documentId, string changeDescription,
-        string releasedBy, string approvedBy, string mfgApprovedBy, string libraryRootKey, string libraryRelativePath, string user, string now)
+        string releasedBy, string approvedBy, string mfgApprovedBy, string libraryRootKey, string libraryRelativePath, string user, string now,
+        int revisionNumber = 1, string? previousRevisionId = null)
     {
         var n = c.Execute("""
-            INSERT INTO DocumentRevisions (RevisionID, DocumentID, RevisionNumber, StatusID, ChangeDescription, ReleasedAt, ReleasedBy, ApprovedBy, MfgApprovedBy,
+            INSERT INTO DocumentRevisions (RevisionID, DocumentID, RevisionNumber, PreviousRevisionID, StatusID, ChangeDescription, ReleasedAt, ReleasedBy, ApprovedBy, MfgApprovedBy,
                                            LibraryRootKey, LibraryRelativePath, CreatedAt, CreatedBy)
-            SELECT @revisionId, @documentId, 1, StatusID, @changeDescription, @now, @releasedBy, @approvedBy, @mfgApprovedBy, @libraryRootKey, @libraryRelativePath, @now, @user
+            SELECT @revisionId, @documentId, @revisionNumber, @previousRevisionId, StatusID, @changeDescription, @now, @releasedBy, @approvedBy, @mfgApprovedBy,
+                   @libraryRootKey, @libraryRelativePath, @now, @user
             FROM RevisionStatuses WHERE Code = 'RELEASED'
-            """, new { revisionId, documentId, changeDescription, releasedBy, approvedBy, mfgApprovedBy, libraryRootKey, libraryRelativePath, now, user }, tx);
+            """, new { revisionId, documentId, revisionNumber, previousRevisionId, changeDescription, releasedBy, approvedBy, mfgApprovedBy, libraryRootKey, libraryRelativePath, now, user }, tx);
         if (n != 1) throw new InvalidOperationException("Status RELEASED ne obstaja.");
     }
 
@@ -132,16 +136,75 @@ public sealed class DocumentRepository
         c.Query<string>("SELECT DocumentNumber FROM Documents WHERE DevelopmentNumber = @developmentNumber COLLATE NOCASE AND ErpNumber IS NOT NULL ORDER BY DocumentNumber",
             new { developmentNumber }).ToList();
 
-    /// <summary>Naslednja ERP vrednost brez rezervacije (samo prikaz).</summary>
-    public long PeekErp(DbConnection c) =>
-        c.ExecuteScalar<long?>("SELECT NextValue FROM ErpCounters WHERE Scope = 'ERP'") ?? throw new InvalidOperationException("ERP števec ne obstaja.");
+    public const string ErpScope = "ERP";
+    public const string ChangeScope = "SP";
 
-    /// <summary>Rezervira naslednjo ERP vrednost v transakciji (D16, en števec).</summary>
-    public long AllocateErp(DbConnection c, DbTransaction tx, string user, string now) =>
+    /// <summary>Naslednja vrednost števca brez rezervacije (samo prikaz).</summary>
+    public long PeekCounter(DbConnection c, string scope = ErpScope) =>
+        c.ExecuteScalar<long?>("SELECT NextValue FROM ErpCounters WHERE Scope = @scope", new { scope }) ?? throw new InvalidOperationException($"Števec {scope} ne obstaja.");
+
+    /// <summary>Rezervira naslednjo vrednost števca v transakciji (ERP – D16, SP – D35).</summary>
+    public long AllocateCounter(DbConnection c, DbTransaction tx, string user, string now, string scope = ErpScope) =>
         c.ExecuteScalar<long?>("""
-            UPDATE ErpCounters SET NextValue = NextValue + 1, ModifiedAt = @now, ModifiedBy = @user WHERE Scope = 'ERP'
+            UPDATE ErpCounters SET NextValue = NextValue + 1, ModifiedAt = @now, ModifiedBy = @user WHERE Scope = @scope
             RETURNING NextValue - 1
-            """, new { now, user }, tx) ?? throw new InvalidOperationException("ERP števec ne obstaja.");
+            """, new { now, user, scope }, tx) ?? throw new InvalidOperationException($"Števec {scope} ne obstaja.");
+
+    /// <summary>Veljaven (nezaklenjen, izdan) ERP dokument, ki izhaja iz razvojne številke – cilj spremembe (D17).</summary>
+    public DocumentListRow? CurrentRelease(DbConnection c, string developmentNumber, DbTransaction? tx = null) =>
+        c.QuerySingleOrDefault<DocumentListRow>(DocumentSelect + """
+
+            WHERE d.DevelopmentNumber = @developmentNumber COLLATE NOCASE AND d.ErpNumber IS NOT NULL AND d.LockedForNewUse = 0 AND s.Code = 'RELEASED'
+            ORDER BY d.CreatedAt DESC LIMIT 1
+            """, new { developmentNumber }, tx);
+
+    public void LockDocument(DbConnection c, DbTransaction tx, string documentId, string user, string now) =>
+        c.Execute("UPDATE Documents SET LockedForNewUse = 1, ModifiedAt = @now, ModifiedBy = @user WHERE DocumentID = @documentId",
+            new { documentId, now, user }, tx);
+
+    public void SetSupersedes(DbConnection c, DbTransaction tx, string documentId, string supersededId) =>
+        c.Execute("UPDATE Documents SET SupersedesDocumentID = @supersededId WHERE DocumentID = @documentId", new { documentId, supersededId }, tx);
+
+    public void MoveFile(DbConnection c, DbTransaction tx, string revisionId, string oldRelativePath, string newFileName, string newRelativePath, string user, string now) =>
+        c.Execute("""
+            UPDATE DocumentFiles SET FileName = @newFileName, RelativePath = @newRelativePath, ModifiedAt = @now, ModifiedBy = @user
+            WHERE RevisionID = @revisionId AND RelativePath = @oldRelativePath
+            """, new { revisionId, oldRelativePath, newFileName, newRelativePath, now, user }, tx);
+
+    public void UpdateFileHash(DbConnection c, DbTransaction tx, string revisionId, string relativePath, long size, string sha256, string user, string now) =>
+        c.Execute("""
+            UPDATE DocumentFiles SET SizeBytes = @size, Sha256 = @sha256, CapturedAt = @now, ModifiedAt = @now, ModifiedBy = @user
+            WHERE RevisionID = @revisionId AND RelativePath = @relativePath
+            """, new { revisionId, relativePath, size, sha256, now, user }, tx);
+
+    public void InsertChangeRecord(DbConnection c, DbTransaction tx, ChangeRecordRow r) =>
+        c.Execute("""
+            INSERT INTO ChangeRecords (ChangeID, ChangeNumber, DevelopmentDocumentID, PreviousDocumentID, PreviousRevisionID, NewDocumentID, NewRevisionID,
+                                       Kind, ProposedKind, ChangeClass, Reason, Description, AnswersJson, OverrideJustification, StockDisposition,
+                                       CustomerImpact, CustomerApprovalRef, Verification, ApprovedBy, MfgApprovedBy, CreatedAt, CreatedBy)
+            VALUES (@ChangeID, @ChangeNumber, @DevelopmentDocumentID, @PreviousDocumentID, @PreviousRevisionID, @NewDocumentID, @NewRevisionID,
+                    @Kind, @ProposedKind, @ChangeClass, @Reason, @Description, @AnswersJson, @OverrideJustification, @StockDisposition,
+                    @CustomerImpact, @CustomerApprovalRef, @Verification, @ApprovedBy, @MfgApprovedBy, @CreatedAt, @CreatedBy)
+            """, r, tx);
+
+    /// <summary>Spremembe, ki zadevajo dokument (kot prejšnji ali novi).</summary>
+    public IReadOnlyList<ChangeRecordRow> Changes(DbConnection c, string documentId) =>
+        c.Query<ChangeRecordRow>("""
+            SELECT * FROM ChangeRecords WHERE PreviousDocumentID = @documentId OR NewDocumentID = @documentId OR DevelopmentDocumentID = @documentId
+            ORDER BY ChangeNumber
+            """, new { documentId }).ToList();
+
+    /// <summary>Projekti, katerih registrirani sestavi se sklicujejo na številko dokumenta (vpliv spremembe – S).</summary>
+    public IReadOnlyList<string> ProjectsUsing(DbConnection c, string documentNumber) =>
+        c.Query<string>("""
+            SELECT DISTINCT p.ProjectNumber || ' (' || d.DocumentNumber || ')'
+            FROM DocumentReferences ref
+            JOIN DocumentRevisions r ON r.RevisionID = ref.ParentRevisionID
+            JOIN Documents d ON d.DocumentID = r.DocumentID
+            LEFT JOIN Projects p ON p.ProjectID = d.OriginProjectID
+            WHERE ref.ChildDocumentNumber = @documentNumber COLLATE NOCASE AND p.ProjectNumber IS NOT NULL
+            ORDER BY 1
+            """, new { documentNumber }).ToList();
 
     public void UpdateRevisionNumber(DbConnection c, DbTransaction tx, string revisionId, int revisionNumber, string user, string now) =>
         c.Execute("UPDATE DocumentRevisions SET RevisionNumber = @revisionNumber, ModifiedAt = @now, ModifiedBy = @user WHERE RevisionID = @revisionId",
@@ -196,3 +259,30 @@ public sealed class DocumentRepository
 }
 
 public sealed record UserRow(string WindowsAccount, string DisplayName);
+
+/// <summary>Zapis o spremembi SP-nnnn (D35).</summary>
+public sealed class ChangeRecordRow
+{
+    public string ChangeID { get; init; } = "";
+    public string ChangeNumber { get; init; } = "";
+    public string DevelopmentDocumentID { get; init; } = "";
+    public string PreviousDocumentID { get; init; } = "";
+    public string PreviousRevisionID { get; init; } = "";
+    public string NewDocumentID { get; init; } = "";
+    public string NewRevisionID { get; init; } = "";
+    public string Kind { get; init; } = "";
+    public string ProposedKind { get; init; } = "";
+    public string ChangeClass { get; init; } = "";
+    public string Reason { get; init; } = "";
+    public string Description { get; init; } = "";
+    public string AnswersJson { get; init; } = "";
+    public string? OverrideJustification { get; init; }
+    public string? StockDisposition { get; init; }
+    public string? CustomerImpact { get; init; }
+    public string? CustomerApprovalRef { get; init; }
+    public string? Verification { get; init; }
+    public string ApprovedBy { get; init; } = "";
+    public string MfgApprovedBy { get; init; } = "";
+    public string CreatedAt { get; init; } = "";
+    public string CreatedBy { get; init; } = "";
+}
