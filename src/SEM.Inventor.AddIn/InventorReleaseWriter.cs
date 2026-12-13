@@ -11,16 +11,20 @@ namespace SEM.Inventor.AddIn;
 /// <c>FileDescriptor.ReplaceReference</c> – risba v pomnilniku preusmerjena na knjižnični model, shranjena kot kopija,
 /// razvojna risba se zapre brez shranjevanja.
 /// </summary>
-internal sealed class InventorReleaseWriter(global::Inventor.Application inventor, Document sourceModel) : IReleaseCadWriter
+internal sealed class InventorReleaseWriter(global::Inventor.Application inventor, Document sourceModel, ILogic ilogic) : IReleaseCadWriter
 {
     private const string DesignTracking = "Design Tracking Properties";
     private const string Summary = "Inventor Summary Information";
     private const string Custom = "Inventor User Defined Properties";
 
+    public const string GabaritiRule = "Gabariti";
+
     public void Write(ReleaseCadJob job)
     {
         var silent = inventor.SilentOperation;
+        var events = ilogic.RulesOnEventsEnabled;
         inventor.SilentOperation = true;
+        ilogic.RulesOnEventsEnabled = false;   // D32: pravila na dogodkih ne posegajo v izdajo; Gabariti se zažene izrecno
         try
         {
             // 1. Model: kopija v knjižnico, iProperties samo v kopiji.
@@ -29,6 +33,13 @@ internal sealed class InventorReleaseWriter(global::Inventor.Application invento
             try
             {
                 SetReleaseProperties(copy, job);
+                // Gabariti (obvezni, D32): obstoječe zunanje pravilo na končni geometriji kopije.
+                ilogic.RunExternalRule(copy, GabaritiRule);
+                string? gabariti = null;
+                try { gabariti = Convert.ToString(copy.PropertySets[Custom]["Gabariti"].Value)?.Trim(); }
+                catch (COMException) { }
+                if (string.IsNullOrEmpty(gabariti))
+                    throw new InvalidOperationException("Pravilo Gabariti ni zapisalo mer (iProperty Gabariti je prazen) – gabariti so za izdajo obvezni.");
                 copy.Save();
             }
             finally { copy.Close(true); }
@@ -60,6 +71,7 @@ internal sealed class InventorReleaseWriter(global::Inventor.Application invento
         finally
         {
             inventor.SilentOperation = silent;
+            ilogic.RulesOnEventsEnabled = events;
         }
     }
 
@@ -70,7 +82,9 @@ internal sealed class InventorReleaseWriter(global::Inventor.Application invento
     public void MarkSuperseded(IReadOnlyList<SupersedeFile> files)
     {
         var silent = inventor.SilentOperation;
+        var events = ilogic.RulesOnEventsEnabled;
         inventor.SilentOperation = true;
+        ilogic.RulesOnEventsEnabled = false;
         try
         {
             foreach (var f in files)
@@ -103,6 +117,7 @@ internal sealed class InventorReleaseWriter(global::Inventor.Application invento
         finally
         {
             inventor.SilentOperation = silent;
+            ilogic.RulesOnEventsEnabled = events;
         }
     }
 

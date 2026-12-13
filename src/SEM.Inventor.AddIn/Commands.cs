@@ -415,6 +415,11 @@ internal static class Commands
             change = changeForm.Input();
         }
 
+        // Gabariti (D32) se izračunajo s pravilom iLogic – brez iLogic izdaja ni mogoča.
+        var ilogic = ILogic.Find(inv, out var ilogicProblem);
+        if (ilogic is null)
+            plan = plan with { Errors = [.. plan.Errors, $"iLogic ni dosegljiv – gabaritov ni mogoče izračunati: {ilogicProblem}"] };
+
         // Polno ime iz Inventorja (Application Options → General → User name) – Checked By in prikazno ime v registru.
         var userName = (inv.GeneralOptions.UserName ?? "").Trim();
         if (userName.Length == 0)
@@ -431,7 +436,7 @@ internal static class Commands
             return;
 
         var approval = new ReleaseApproval(form.Approver!, form.ApproverName!, userName, form.MfgApprover!, form.ChangeDescription);
-        var result = service.Release(plan, approval, new InventorReleaseWriter(inv, doc), context.User.Account, change);
+        var result = service.Release(plan, approval, new InventorReleaseWriter(inv, doc, ilogic!), context.User.Account, change);
         if (!result.IsSuccess)
         {
             Dialogs.Warning(result.Error!.Message);
@@ -567,6 +572,19 @@ internal static class Commands
         if (isolated) r.Ok("AssemblyLoadContext", $"ločen ({alc!.Name ?? alc.GetType().Name})");
         else r.Warn("AssemblyLoadContext", "privzeti (Inventorjev) – preveri UseInventorAssemblyContext v .addin");
         r.Info("Mapa Add-Ina", context.AddInDirectory);
+
+        r.Section("iLogic");
+        var il = ILogic.Find(inv, out var ilProblem);
+        if (il is null) r.Error("iLogic", ilProblem ?? "ni dosegljiv");
+        else
+        {
+            r.Ok("iLogic", "Add-In aktiven, Automation dosegljiv");
+            bool? events = null;
+            try { events = il.RulesOnEventsEnabled; }
+            catch (Exception ex) when (ex is COMException or System.Reflection.TargetInvocationException or MissingMethodException) { r.Error("Event Triggers", ex.Message); }
+            if (events == true) r.Ok("Event Triggers", "vključeni (pravila na dogodkih se izvajajo)");
+            else if (events == false) r.Warn("Event Triggers", "IZKLJUČENI – pravila Gabariti, Ustvari_risbo … se ob shranjevanju ne izvajajo");
+        }
 
         r.Section("Konfiguracija");
         if (AppInfo.Profile is null) r.Info("Profil", "običajni");
