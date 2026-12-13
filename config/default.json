@@ -29,7 +29,7 @@
     "TypePrefix": { "Customer": "", "Development": "R" },
     "PartNumberPattern": "{ProjectNumber}-{Levels:00,_}",
     "PartNumberLevelDigits": 2,
-    "PartNumberMaxLevels": null,
+    "PartNumberMaxLevels": 3,
     "ProjectFolderPattern": "{ProjectNumber}-{Title}",
     "FolderTitleMaxLength": 40,
     "SequenceScope": "GroupAndType"
@@ -47,6 +47,7 @@
   },
   "Company": { "Ncage": null },
   "Release": { "ManufacturingApprovers": [ "J. Rak" ] },
+  "ProjectAssembly": { "DualFeedGroups": [ "50", "60", "70" ] },
   "CadProperties": {
     "RequiredCustom": [ "Description_SLO", "Description_ENG", "Postopek_izdelave", "ERP_koda", "Gabariti", "Brez_risbe" ]
   },

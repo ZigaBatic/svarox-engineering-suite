@@ -104,7 +104,11 @@ internal static class Commands
         var result = ActivateProject(context, selected.ProjectID, force: false, source: "Ribbon");
         if (result.Status == PipeStatus.NeedsConfirmation && Dialogs.Confirm(result.Message))
             result = ActivateProject(context, selected.ProjectID, force: true, source: "Ribbon");
-        if (result.Status == PipeStatus.Ok) Dialogs.Info(result.Message);
+        if (result.Status == PipeStatus.Ok)
+        {
+            Dialogs.Info(result.Message);
+            ProjectAssemblyCommands.OfferIfMissing(context, selected.ProjectID);
+        }
         else if (result.Status != PipeStatus.NeedsConfirmation) Dialogs.Warning(result.Message);
     }
 

@@ -55,7 +55,7 @@ Vrednosti so iz inventure 12. 12. 2026 (`Inventura_2026-12-12`).
     "TypePrefix": { "Customer": "", "Development": "R" },
     "PartNumberPattern": "{ProjectNumber}-{Levels:00,_}",
     "PartNumberLevelDigits": 2,
-    "PartNumberMaxLevels": null,
+    "PartNumberMaxLevels": 3,
     "ProjectFolderPattern": "{ProjectNumber}-{Title}",
     "FolderTitleMaxLength": 40,
     "SequenceScope": "GroupAndType"
@@ -71,7 +71,8 @@ Opombe:
 - `{GroupFolder}` = `ProjectGroups.FolderName` (npr. `30_12_7x99`). Projekti strank so v mapi skupine pod `01_Projekti`, razvojni projekti v enaki mapi skupine pod `01_Razvojni projekti` (D3 – povsod enak sistem). Ključa sta ločena, da se struktura lahko spremeni brez kode (SRS 7).
 - `ProjectFolderPattern`: `{Title}` = naziv stranke pri strankinem projektu, kratek naziv pri razvojnem (D13, ločilo vezaj); zapis naziva po D25, največ `FolderTitleMaxLength` znakov. `SequenceScope: GroupAndType` = ločen števec za razvojne (`R30_…`) in strankine (`30_…`) projekte v vsaki skupini (O-2). `TypePrefix` = predpona po vrsti projekta (D1).
 - `StorageRoot` danes kaže v Dropbox; SRS 2 zahteva delovanje brez Dropboxa – program Dropboxa ne potrebuje, uporabnik lahko izbere katerokoli lokalno ali UNC pot.
-- `PartNumberMaxLevels: null` = globina še ni določena (O-1); program jo bere iz konfiguracije, zato odločitev po prvem projektu ne zahteva spremembe kode.
+- `PartNumberMaxLevels: 3` = tri polja `-CC_LL_PP` (chute, link, kos – D36, O-1 zaprto 13. 12. 2026).
+- `ProjectAssembly.DualFeedGroups` = skupine z dual feed (razvojni projekt dobi 2 chuta – D23, D36).
 
 ## CadProperties (faza 03c)
 `CadProperties.RequiredCustom` – custom iProperties, ki jih ima vsak kos/sestav iz predloge SVAROX (postavi jih iLogic pravilo `Pripravi_predlogo`). Add-In (gumb »Dokument«) opozori, če katera manjka. `Machined`/`Assembly` je vrednost polja `Postopek_izdelave`, ne samostojna iProperty. Revision Number je v Summary (privzeto `1`).

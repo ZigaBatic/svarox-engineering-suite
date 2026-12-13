@@ -113,7 +113,7 @@ public class ProjectNumberingTests
             Assert.Equal("PROJECT_NUMBER_INVALID", svc.ClaimExisting(c, tx, "r30_0002", "test").Error!.Code); // predpona je občutljiva na velikost
             Assert.Equal("PROJECT_NUMBER_EXISTS", svc.ClaimExisting(c, tx, "R30_0002", "test").Error!.Code);
             Assert.Equal("PROJECT_NUMBER_INVALID", svc.ClaimExisting(c, tx, "R30-0002", "test").Error!.Code);
-            Assert.Equal("PROJECT_GROUP_UNKNOWN", svc.ClaimExisting(c, tx, "R40_0001", "test").Error!.Code);
+            Assert.Equal("PROJECT_GROUP_UNKNOWN", svc.ClaimExisting(c, tx, "R90_0001", "test").Error!.Code);
         }
     }
 
@@ -124,7 +124,7 @@ public class ProjectNumberingTests
         var db = NewDb(t);
         var svc = new ProjectNumberService(Rules);
         using var c = db.OpenConnection();
-        Assert.Equal("PROJECT_GROUP_UNKNOWN", svc.PreviewNext(c, ProjectKind.Customer, "40").Error!.Code);
+        Assert.Equal("PROJECT_GROUP_UNKNOWN", svc.PreviewNext(c, ProjectKind.Customer, "90").Error!.Code);
         c.Execute("UPDATE ProjectGroups SET Active = 0 WHERE GroupCode = '70'");
         using var tx = c.BeginTransaction();
         Assert.Equal("PROJECT_GROUP_INACTIVE", svc.Reserve(c, tx, ProjectKind.Customer, "70", "test").Error!.Code);

@@ -27,6 +27,31 @@ public sealed class ProjectTemplateManifest
 
     /// <summary>Preimenovanje datotek: izvorna relativna pot → novo ime (žetona {ProjectNumber}, {ProjectFolder}).</summary>
     public Dictionary<string, string> Rename { get; set; } = [];
+
+    /// <summary>Struktura sestava projekta (D36), ki jo zgradi Add-In. Neobvezno.</summary>
+    public AssemblyTemplateManifest? Assembly { get; set; }
+}
+
+/// <summary>
+/// Sestav projekta (D36): glavni sestav, chute (ponovi se 1..n, žetona {C} = 01, 02 … in {N} = 1, 2 …) in njegovi podsestavi.
+/// Številke so tri polja <c>CC_LL_PP</c> za <c>{ProjectNumber}-</c>.
+/// </summary>
+public sealed class AssemblyTemplateManifest
+{
+    /// <summary>Predloga Inventorja v InventorTemplatesRoot.</summary>
+    public string Template { get; set; } = "Assembly_SVAROX.iam";
+    /// <summary>Mapa v projektu (relativno).</summary>
+    public string Folder { get; set; } = "02_CAD";
+    public AssemblyNodeManifest? Main { get; set; }
+    public AssemblyNodeManifest? Chute { get; set; }
+}
+
+public sealed class AssemblyNodeManifest
+{
+    public string Number { get; set; } = "";
+    public string? Description_SLO { get; set; }
+    public string? Description_ENG { get; set; }
+    public List<AssemblyNodeManifest> Children { get; set; } = [];
 }
 
 /// <summary>Ena postavka načrta kopiranja: izvor v predlogi → cilj v novem projektu (relativni poti, ločilo '/').</summary>
@@ -218,7 +243,30 @@ public sealed class ProjectTemplate
 
         if (_files.Count == 0 && _directories.Count == 0)
             list.Add(Error("Vsebina predloge", "Predloga je prazna."));
+
+        if (Manifest.Assembly is { } a)
+        {
+            if (a.Main is null || a.Chute is null)
+                list.Add(Error("Assembly", "Manjka Main ali Chute (D36)."));
+            else
+            {
+                foreach (var n in Flatten(a.Main).Concat(Flatten(a.Chute)))
+                    if (!System.Text.RegularExpressions.Regex.IsMatch(n.Number.Replace(ChuteToken, "01", StringComparison.Ordinal), @"^\d\d_\d\d_\d\d$"))
+                        list.Add(Error("Assembly", $"Številka »{n.Number}« mora imeti tri polja CC_LL_PP (D36)."));
+                if (!a.Chute.Number.Contains(ChuteToken, StringComparison.Ordinal))
+                    list.Add(Error("Assembly.Chute", $"Številka chuta mora vsebovati {ChuteToken}."));
+            }
+            if (!_directories.Contains(Canonical(a.Folder), StringComparer.OrdinalIgnoreCase))
+                list.Add(Error("Assembly.Folder", $"Mapa ne obstaja v predlogi: {a.Folder}"));
+            if (!a.Template.EndsWith(".iam", StringComparison.OrdinalIgnoreCase))
+                list.Add(Error("Assembly.Template", $"Ni predloga sestava (.iam): {a.Template}"));
+        }
     }
+
+    public const string ChuteToken = "{C}";
+    public const string ChuteNumberToken = "{N}";
+
+    private static IEnumerable<AssemblyNodeManifest> Flatten(AssemblyNodeManifest n) => n.Children.SelectMany(Flatten).Prepend(n);
 
     private bool Exists(string path) =>
         _directories.Contains(path, StringComparer.OrdinalIgnoreCase) || _files.Contains(path, StringComparer.OrdinalIgnoreCase);

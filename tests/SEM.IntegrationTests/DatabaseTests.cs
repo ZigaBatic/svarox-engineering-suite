@@ -44,7 +44,7 @@ public class MigrationTests
         Assert.Equal(Embedded.Count, report.VersionAfter);
         Assert.Null(report.BackupFile); // prazna baza – kopija ni potrebna
         using var c = db.OpenConnection();
-        Assert.Equal(new[] { "10_5_56x45", "20_7_62x51", "30_12_7x99", "70_30x173", "80_40x53" },
+        Assert.Equal(new[] { "10_5_56x45", "20_7_62x51", "30_12_7x99", "40_20", "50_25x137", "60_30x113", "70_30x173", "80_40x53" },
             c.Query<string>("SELECT FolderName FROM ProjectGroups ORDER BY GroupCode"));
         Assert.Equal(new[] { "CUS:", "DEV:R" }, c.Query<string>("SELECT Code || ':' || NumberPrefix FROM ProjectTypes ORDER BY Code"));
         Assert.Equal(1, c.ExecuteScalar<int>("SELECT NextValue FROM ErpCounters WHERE Scope = 'ERP'"));

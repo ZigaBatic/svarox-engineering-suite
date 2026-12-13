@@ -41,7 +41,11 @@ internal sealed class PipeHost : IDisposable
         };
         if (action is null)
             return Task.FromResult(new PipeResponse(PipeStatus.Error, $"Neznan ukaz: {request.Command}"));
-        return Task.FromResult((PipeResponse)_ui.Invoke(action));
+        var response = (PipeResponse)_ui.Invoke(action);
+        // D36: po aktivaciji ponudi sestav projekta – asinhrono, da Engineering Manager dobi odgovor takoj.
+        if (request.Command == PipeCommands.ActivateProject && response.Status == PipeStatus.Ok && request.ProjectId is { } activated)
+            _ui.BeginInvoke(() => ProjectAssemblyCommands.OfferIfMissing(_context, activated));
+        return Task.FromResult(response);
     }
 
     public void Dispose()

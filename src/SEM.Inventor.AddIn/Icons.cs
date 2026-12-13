@@ -19,6 +19,7 @@ internal static class Icons
     public const char Library = '\uE8F1';     // Library
     public const char Lock = '\uE72E';        // Lock
     public const char Edit = '\uE70F';        // Edit
+    public const char Assembly = '\uE8A9';    // ViewAll (sestav)
 
     public static readonly Color Blue = Color.FromArgb(0, 99, 177);
     public static readonly Color Purple = Color.FromArgb(92, 45, 145);

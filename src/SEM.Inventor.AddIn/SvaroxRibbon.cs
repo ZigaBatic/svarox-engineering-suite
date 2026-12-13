@@ -28,6 +28,9 @@ internal sealed class SvaroxRibbon(global::Inventor.Application inventor, AddInC
         var open = AddButton("Odpri projekt", "id_SvaroxOpenProject",
             "Izberi projekt iz registra in ga aktiviraj v Inventorju (IPJ). Zahteva zaprte dokumente.",
             Icons.Create(Icons.OpenFolder, Icons.Gold, System.Drawing.Color.Black), _ => Commands.OpenProject(context));
+        var assembly = AddButton("Sestav projekta", "id_SvaroxProjectAssembly",
+            "Ustvari sestav aktivnega projekta iz predloge: glavni sestav, chute in link podsestavi (D36). Obstoječih datotek ne prepiše.",
+            Icons.Create(Icons.Assembly, Icons.Gold, System.Drawing.Color.Black), _ => ProjectAssemblyCommands.CreateForActiveProject(context));
         var document = AddButton("Dokument", "id_SvaroxDocument",
             "Pregled aktivnega dokumenta: lokacija (projekt/knjižnica), Model States, material, iProperties. Samo branje.",
             Icons.Create(Icons.Document, Icons.Blue), _ => Commands.ShowDocument(context));
@@ -57,6 +60,7 @@ internal sealed class SvaroxRibbon(global::Inventor.Application inventor, AddInC
                 var panel = FindPanel(tab) ?? tab.RibbonPanels.Add("Engineering Manager", PanelId, AddInIds.ClientId, "", false);
                 panel.CommandControls.AddButton(launch, true, true, "", false);
                 panel.CommandControls.AddButton(open, true, true, "", false);
+                panel.CommandControls.AddButton(assembly, true, true, "", false);
                 panel.CommandControls.AddButton(document, true, true, "", false);
                 panel.CommandControls.AddButton(references, true, true, "", false);
                 panel.CommandControls.AddButton(register, true, true, "", false);
