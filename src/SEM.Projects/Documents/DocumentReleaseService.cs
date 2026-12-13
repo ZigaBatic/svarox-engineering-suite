@@ -101,7 +101,7 @@ public sealed class DocumentReleaseService(
 
     private void DeleteQuietly(string file)
     {
-        try { File.Delete(file); }
+        try { SetReadOnly(file, false); File.Delete(file); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         { _log.Error(Module, "Cleanup", $"Datoteke {file} ni bilo mogoče pobrisati: {ex.Message}"); }
     }
@@ -248,6 +248,20 @@ public sealed class DocumentReleaseService(
     }
 
     public const string RevisionsFolder = "_Revizije";
+    /// <summary>Arhiv nadomeščenih ERP številk ob nezamenljivi spremembi (D17): <c>_Nadomesceni\000123.ipt</c>.</summary>
+    public const string SupersededFolder = "_Nadomesceni";
+
+    public static string SupersededPath(string file) =>
+        Path.Combine(Path.GetDirectoryName(file)!, SupersededFolder, Path.GetFileName(file));
+
+    /// <summary>Atribut »samo za branje« (D32, 04d): knjižnične datoteke se ne smejo spreminjati mimo izdaje.</summary>
+    public static void SetReadOnly(string file, bool readOnly)
+    {
+        if (!File.Exists(file)) return;
+        var a = File.GetAttributes(file);
+        var b = readOnly ? a | FileAttributes.ReadOnly : a & ~FileAttributes.ReadOnly;
+        if (a != b) File.SetAttributes(file, b);
+    }
 
     public string FormatChangeNumber(long value) => "SP-" + value.ToString("0000", CultureInfo.InvariantCulture);
 
@@ -322,7 +336,7 @@ public sealed class DocumentReleaseService(
         var now = SqliteDatabaseProvider.UtcNow(time);
         var created = new List<string>();
         var moved = new List<(string From, string To)>();
-        var backups = new List<(string File, string Backup)>();
+        var backups = new List<(string File, string Backup, bool ReadOnly)>();
         var versionDirs = new List<(string Dir, bool Existed, HashSet<string> Before)>();
         void CleanVersions()
         {
@@ -351,18 +365,17 @@ public sealed class DocumentReleaseService(
             var targetModel = Path.Combine(folder, erp + ".ipt");
             var targetDrawing = plan.SourceDrawing is null ? null : Path.Combine(folder, erp + ".idw");
 
-            // Zamenljiva sprememba: veljavni datoteki se najprej premakneta v _Revizije (nespremenljiva kopija prejšnje revizije).
-            if (interchangeable)
+            // Sprememba: veljavni datoteki se najprej premakneta v arhiv – zamenljiva v _Revizije\<ERP>_R<n>,
+            // nezamenljiva v _Nadomesceni\<ERP> (D17: nadomeščena številka se ne sme več uporabljati, ostane za sledljivost).
+            if (previous is not null)
             {
+                string Archive(string f) => interchangeable ? ArchivePath(f, previous.RevisionNumber) : SupersededPath(f);
+                foreach (var f in plan.CurrentReleaseFiles!)
+                    if (File.Exists(Archive(f)))
+                        return Result.Failure<ReleaseResult>("ARCHIVE_EXISTS", $"Arhivska datoteka že obstaja: {Archive(f)} – izdaja preklicana, nič ni spremenjeno.");
                 foreach (var f in plan.CurrentReleaseFiles!)
                 {
-                    var archive = ArchivePath(f, previous!.RevisionNumber);
-                    if (File.Exists(archive))
-                        return Result.Failure<ReleaseResult>("ARCHIVE_EXISTS", $"Arhivska datoteka že obstaja: {archive} – izdaja preklicana, nič ni spremenjeno.");
-                }
-                foreach (var f in plan.CurrentReleaseFiles!)
-                {
-                    var archive = ArchivePath(f, previous!.RevisionNumber);
+                    var archive = Archive(f);
                     Directory.CreateDirectory(Path.GetDirectoryName(archive)!);
                     File.Move(f, archive);
                     moved.Add((f, archive));
@@ -374,7 +387,7 @@ public sealed class DocumentReleaseService(
 
             Directory.CreateDirectory(folder);
             // Inventor ob shranjevanju ustvari verzije v OldVersions (knjižnica in _Revizije) – po izdaji pobrišemo samo nove.
-            foreach (var d in new[] { Path.Combine(folder, OldVersionsFolder), Path.Combine(folder, RevisionsFolder, OldVersionsFolder) })
+            foreach (var d in new[] { Path.Combine(folder, OldVersionsFolder), Path.Combine(folder, RevisionsFolder, OldVersionsFolder), Path.Combine(folder, SupersededFolder, OldVersionsFolder) })
                 versionDirs.Add((d, Directory.Exists(d), Directory.Exists(d) ? Directory.GetFiles(d).ToHashSet(StringComparer.OrdinalIgnoreCase) : []));
             var job = new ReleaseCadJob(plan.SourceModel!, targetModel, plan.SourceDrawing, targetDrawing, erp, doc.DocumentNumber,
                 approval.ReleasedByName.Trim(), approval.ApproverName.Trim(), approval.MfgApprover.Trim(), (time ?? TimeProvider.System).GetLocalNow().DateTime,
@@ -392,25 +405,23 @@ public sealed class DocumentReleaseService(
                 if (!File.Exists(t)) throw new InvalidOperationException($"Inventor ni ustvaril datoteke {t}.");
 
             // Stare datoteke: Status = Superseded (D17). Pred tem varnostna kopija za razveljavitev.
+            // Arhivirana risba se preusmeri na arhivirani model.
             var superseded = new List<SupersedeFile>();
             if (previous is not null)
             {
-                if (interchangeable)
-                {
-                    var by = $"{erp} rev. {revisionNumber.ToString(CultureInfo.InvariantCulture)}";
-                    var archivedModel = moved.FirstOrDefault(m => m.To.EndsWith(".ipt", StringComparison.OrdinalIgnoreCase));
-                    foreach (var (from, to) in moved.OrderBy(m => m.To.EndsWith(".idw", StringComparison.OrdinalIgnoreCase)))
-                        superseded.Add(to.EndsWith(".idw", StringComparison.OrdinalIgnoreCase) && archivedModel.To is not null
-                            ? new SupersedeFile(to, by, archivedModel.From, archivedModel.To)
-                            : new SupersedeFile(to, by));
-                }
-                else
-                    superseded.AddRange(plan.CurrentReleaseFiles!.OrderBy(f => f.EndsWith(".idw", StringComparison.OrdinalIgnoreCase)).Select(f => new SupersedeFile(f, erp)));
+                var by = interchangeable ? $"{erp} rev. {revisionNumber.ToString(CultureInfo.InvariantCulture)}" : erp;
+                var archivedModel = moved.FirstOrDefault(m => m.To.EndsWith(".ipt", StringComparison.OrdinalIgnoreCase));
+                foreach (var (_, to) in moved.OrderBy(m => m.To.EndsWith(".idw", StringComparison.OrdinalIgnoreCase)))
+                    superseded.Add(to.EndsWith(".idw", StringComparison.OrdinalIgnoreCase) && archivedModel.To is not null
+                        ? new SupersedeFile(to, by, archivedModel.From, archivedModel.To)
+                        : new SupersedeFile(to, by));
                 foreach (var s in superseded)
                 {
                     var backup = Path.Combine(Path.GetTempPath(), $"SEM_{Guid.NewGuid():N}{Path.GetExtension(s.File)}");
                     File.Copy(s.File, backup);
-                    backups.Add((s.File, backup));
+                    SetReadOnly(backup, false);
+                    backups.Add((s.File, backup, File.GetAttributes(s.File).HasFlag(FileAttributes.ReadOnly)));
+                    SetReadOnly(s.File, false);   // Inventor mora shraniti status; po izdaji spet samo za branje
                 }
                 writer.MarkSuperseded(superseded);
             }
@@ -423,15 +434,15 @@ public sealed class DocumentReleaseService(
             var lib = paths.Relativize(folder) ?? throw new InvalidOperationException($"Mapa {folder} ni pod StorageRoot.");
             var revisionId = Guid.NewGuid().ToString();
             string documentId;
+            foreach (var (from, to) in moved)
+            {
+                var oldRel = paths.Relativize(from)!.Value;
+                var newRel = paths.Relativize(to)!.Value;
+                _repo.MoveFile(c, tx, previous!.RevisionID, oldRel.RelativePath, Path.GetFileName(to), newRel.RelativePath, user, now);
+            }
             if (interchangeable)
             {
                 documentId = previous!.DocumentID;
-                foreach (var (from, to) in moved)
-                {
-                    var oldRel = paths.Relativize(from)!.Value;
-                    var newRel = paths.Relativize(to)!.Value;
-                    _repo.MoveFile(c, tx, previous.RevisionID, oldRel.RelativePath, Path.GetFileName(to), newRel.RelativePath, user, now);
-                }
                 _repo.UpdateDescriptions(c, tx, documentId, doc.Description_SLO, doc.Description_ENG, user, now);
                 _repo.InsertReleasedRevision(c, tx, revisionId, documentId, changeDescription, user, approval.Approver, approval.MfgApprover.Trim(),
                     lib.RootKey, lib.RelativePath, user, now, revisionNumber, previous.RevisionID);
@@ -451,7 +462,7 @@ public sealed class DocumentReleaseService(
                     _repo.UpdateRevisionStatus(c, tx, previous.RevisionID, "SUPERSEDED", user, now);
                 }
             }
-            foreach (var (file, _) in backups)
+            foreach (var (file, _, _) in backups)
             {
                 var rel = paths.Relativize(file)!.Value;
                 _repo.UpdateFileHash(c, tx, previous!.RevisionID, rel.RelativePath, new FileInfo(file).Length, DocumentRegisterService.Sha256(file), user, now);
@@ -503,7 +514,14 @@ public sealed class DocumentReleaseService(
                 });
             }
             tx.Commit();
-            foreach (var (_, backup) in backups) DeleteQuietly(backup);
+            foreach (var (_, backup, _) in backups) DeleteQuietly(backup);
+            // Knjižnične datoteke samo za branje (D32, 04d) – veljavna izdaja in arhiv.
+            foreach (var f in new[] { targetModel, targetDrawing }.OfType<string>().Concat(moved.Select(m => m.To)))
+            {
+                try { SetReadOnly(f, true); }
+                catch (Exception ro) when (ro is IOException or UnauthorizedAccessException)
+                { _log.Warning(Module, "Release", $"Atributa »samo za branje« ni bilo mogoče nastaviti na {f}: {ro.Message}"); }
+            }
 
             audit.Record(new AuditEvent(Module, "DOCUMENT_RELEASE", "OK")
             {
@@ -529,9 +547,9 @@ public sealed class DocumentReleaseService(
             try { CleanVersions(); }
             catch (Exception cl) when (cl is IOException or UnauthorizedAccessException) { _log.Error(Module, "Cleanup", cl.Message); }
             var restored = new List<string>();
-            foreach (var (file, backup) in backups)
+            foreach (var (file, backup, readOnly) in backups)
             {
-                try { File.Copy(backup, file, overwrite: true); File.Delete(backup); }
+                try { SetReadOnly(file, false); File.Copy(backup, file, overwrite: true); File.Delete(backup); SetReadOnly(file, readOnly); }
                 catch (Exception cp) when (cp is IOException or UnauthorizedAccessException)
                 { _log.Error(Module, "Cleanup", $"Datoteke {file} ni bilo mogoče obnoviti iz {backup}: {cp.Message}"); }
             }
@@ -543,6 +561,11 @@ public sealed class DocumentReleaseService(
                 }
                 catch (Exception mv) when (mv is IOException or UnauthorizedAccessException)
                 { _log.Error(Module, "Cleanup", $"Datoteke {to} ni bilo mogoče vrniti na {from}: {mv.Message}"); }
+            }
+            foreach (var dir in moved.Select(m => Path.GetDirectoryName(m.To)!).Distinct())
+            {
+                try { if (Directory.Exists(dir) && !Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir); }
+                catch (Exception dd) when (dd is IOException or UnauthorizedAccessException) { _log.Error(Module, "Cleanup", dd.Message); }
             }
             _log.Error(Module, "Release", $"Izdaja {doc.DocumentNumber} ni uspela: {ex.Message}");
             audit.Record(new AuditEvent(Module, "DOCUMENT_RELEASE", "FAILED")

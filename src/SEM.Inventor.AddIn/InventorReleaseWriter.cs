@@ -94,18 +94,25 @@ internal sealed class InventorReleaseWriter(global::Inventor.Application invento
                 {
                     if (f.RetargetFrom is not null && f.RetargetTo is not null)
                     {
-                        var replaced = 0;
+                        // Če je model premaknjen skupaj z risbo (_Nadomesceni), ga Inventor ob odprtju sam najde v isti mapi –
+                        // referenca je že pravilna. Če na stari poti obstaja nov kos (_Revizije), jo preusmerimo.
+                        var ok = 0;
+                        var found = new List<string>();
                         foreach (DocumentDescriptor dd in doc.ReferencedDocumentDescriptors)
                         {
                             var fd = dd.ReferencedFileDescriptor;
+                            found.Add(fd.FullFileName);
                             if (string.Equals(fd.FullFileName, f.RetargetFrom, StringComparison.OrdinalIgnoreCase))
                             {
                                 fd.ReplaceReference(f.RetargetTo);
-                                replaced++;
+                                ok++;
                             }
+                            else if (string.Equals(fd.FullFileName, f.RetargetTo, StringComparison.OrdinalIgnoreCase))
+                                ok++;
                         }
-                        if (replaced == 0)
-                            throw new InvalidOperationException($"Arhivirana risba {System.IO.Path.GetFileName(f.File)} se ne sklicuje na {System.IO.Path.GetFileName(f.RetargetFrom)}.");
+                        if (ok == 0)
+                            throw new InvalidOperationException(
+                                $"Arhivirana risba {System.IO.Path.GetFileName(f.File)} se ne sklicuje na {f.RetargetTo} (najdeno: {string.Join(", ", found)}).");
                     }
                     doc.PropertySets[DesignTracking].ItemByPropId[UserStatus].Value = "Superseded";
                     Set(doc, Custom, "Nadomescen_z", f.SupersededBy, add: true);

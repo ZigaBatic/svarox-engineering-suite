@@ -47,6 +47,12 @@ public sealed class TestFolder : IDisposable
 
     public void Dispose()
     {
-        try { Directory.Delete(Root, recursive: true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        try
+        {
+            // Knjižnične datoteke so samo za branje (D32) – sicer jih Directory.Delete ne pobriše.
+            foreach (var f in Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories))
+                File.SetAttributes(f, FileAttributes.Normal);
+            Directory.Delete(Root, recursive: true);
+        } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 }

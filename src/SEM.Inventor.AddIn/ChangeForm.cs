@@ -72,6 +72,7 @@ internal sealed class ChangeForm : Form
         Header("E. Vpliv");
         var usedBy = plan.ProjectsUsing is { Count: > 0 } p ? string.Join(Environment.NewLine, p) : "– (noben registriran sestav)";
         Row("Uporabljajo (registrirani sestavi)", Info(usedBy));
+        Row("Pri nezamenljivi spremembi", Info($"stari kos gre v {DocumentReleaseService.SupersededFolder} – zgornji sestavi ob odprtju javijo Resolve Link (projekt se izvede z novo številko)"));
         Row("Zaloga starih kosov", _stock);
         Row("Vpliv na dokumentacijo za naročnika / NSN", _customerImpact);
         Row("Odobritev naročnika (sklic, če je zahtevana)", _customerApproval);

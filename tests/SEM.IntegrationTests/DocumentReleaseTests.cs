@@ -97,6 +97,9 @@ public class DocumentReleaseTests
         Assert.False(Directory.Exists(Path.Combine(x.Library, "OldVersions")));
         Assert.Equal(["J. Rak"], x.Release.ManufacturingApprovers());
         Assert.True(File.Exists(r.TargetModel) && File.Exists(r.TargetDrawing));
+        Assert.True(File.GetAttributes(r.TargetModel).HasFlag(FileAttributes.ReadOnly));
+        Assert.True(File.GetAttributes(r.TargetDrawing!).HasFlag(FileAttributes.ReadOnly));
+        Assert.False(File.GetAttributes(x.Part).HasFlag(FileAttributes.ReadOnly));
         Assert.Equal("model", File.ReadAllText(x.Part));
         Assert.Equal(2, x.Counter());
 
@@ -353,17 +356,28 @@ public class DocumentRevisionTests
         var r = x.Release.Release(plan, Approval(), writer, "test", Change(ChangeKind.NonInterchangeable, answers)).Value!;
 
         Assert.Equal(("000002", 1, "000001"), (r.ErpNumber, r.RevisionNumber, writer.Job!.Supersedes));
-        Assert.Equal("model v1|superseded:000002", File.ReadAllText(Path.Combine(x.Library, "000001.ipt")));
-        Assert.Equal("risba v1|superseded:000002", File.ReadAllText(Path.Combine(x.Library, "000001.idw")));
+        // Nadomeščena številka gre iz knjižnice v _Nadomesceni (D17), risba se preusmeri na premaknjeni model.
+        var arch = Path.Combine(x.Library, "_Nadomesceni");
+        Assert.False(File.Exists(Path.Combine(x.Library, "000001.ipt")) || File.Exists(Path.Combine(x.Library, "000001.idw")));
+        Assert.Equal("model v1|superseded:000002", File.ReadAllText(Path.Combine(arch, "000001.ipt")));
+        Assert.Equal("risba v1|superseded:000002", File.ReadAllText(Path.Combine(arch, "000001.idw")));
+        var drawing = writer.Superseded.Single(f => f.File.EndsWith(".idw"));
+        Assert.Equal((Path.Combine(x.Library, "000001.ipt"), Path.Combine(arch, "000001.ipt")), (drawing.RetargetFrom, drawing.RetargetTo));
         Assert.Equal("model v2", File.ReadAllText(Path.Combine(x.Library, "000002.ipt")));
-        Assert.All(writer.Superseded, f => Assert.Null(f.RetargetFrom));
+        Assert.All(new[] { "000002.ipt", "000002.idw", "_Nadomesceni/000001.ipt", "_Nadomesceni/000001.idw" },
+            f => Assert.True(File.GetAttributes(Path.Combine(x.Library, f)).HasFlag(FileAttributes.ReadOnly), f));
         Assert.False(Directory.Exists(Path.Combine(x.Library, "OldVersions")));
+        Assert.False(Directory.Exists(Path.Combine(arch, "OldVersions")));
         Assert.False(Directory.Exists(Path.Combine(x.Library, "_Revizije")));
 
         var docs = x.Register.Documents();
         var old = docs.Single(d => d.DocumentNumber == "000001");
         Assert.Equal(("SUPERSEDED", true), (old.StatusCode, old.LockedForNewUse));
-        Assert.All(x.Register.Files(old.RevisionID), f => Assert.Equal(DocumentIntegrity.Ok, x.Register.Check(f, out _)));
+        Assert.All(x.Register.Files(old.RevisionID), f =>
+        {
+            Assert.Contains("_Nadomesceni", f.RelativePath);
+            Assert.Equal(DocumentIntegrity.Ok, x.Register.Check(f, out _));
+        });
         Assert.Equal(old.DocumentID, x.Env.Scalar<string>("SELECT SupersedesDocumentID FROM Documents WHERE DocumentNumber = '000002'"));
         Assert.Equal("NON_INTERCHANGEABLE/I", x.Env.Scalar<string>("SELECT Kind || '/' || ChangeClass FROM ChangeRecords"));
 
@@ -397,7 +411,9 @@ public class DocumentRevisionTests
         Assert.Equal("model v1", File.ReadAllText(Path.Combine(x.Library, "000001.ipt")));
         Assert.Equal("risba v1", File.ReadAllText(Path.Combine(x.Library, "000001.idw")));
         Assert.False(File.Exists(Path.Combine(x.Library, "000002.ipt")));
-        Assert.False(Directory.Exists(Path.Combine(x.Library, "_Revizije")) && Directory.EnumerateFiles(Path.Combine(x.Library, "_Revizije")).Any());
+        foreach (var a in new[] { "_Revizije", "_Nadomesceni" })
+            Assert.False(Directory.Exists(Path.Combine(x.Library, a)), a);
+        Assert.True(File.GetAttributes(Path.Combine(x.Library, "000001.ipt")).HasFlag(FileAttributes.ReadOnly));
         Assert.Equal((2L, 1L), (x.Counter("ERP"), x.Counter("SP")));
         var erp = x.Register.Documents().Single(d => d.DocumentNumber == "000001");
         Assert.All(x.Register.Files(erp.RevisionID), f => Assert.Equal(DocumentIntegrity.Ok, x.Register.Check(f, out _)));
