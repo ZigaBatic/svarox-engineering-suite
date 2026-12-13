@@ -31,11 +31,8 @@ public enum CalculatorProjectTypes
     Both = Development | Customer,
 }
 
-/// <summary>
-/// Računski modul (SRS 20: splošno ogrodje ločeno od specializirane logike). Izračun je čista funkcija vhodov:
-/// brez baze, datotek in CAD-a, zato je preverljiv s testi (referenčni primeri).
-/// </summary>
-public interface ICalculator
+/// <summary>Kalkulator v registru (koda, verzija, vrsta projekta). Vhodi so lahko seznam števil ali strukturiran dokument.</summary>
+public interface ICalculatorInfo
 {
     string Code { get; }
     string Name { get; }
@@ -43,6 +40,14 @@ public interface ICalculator
     string Version { get; }
     CalculatorProjectTypes ProjectTypes { get; }
     string Description { get; }
+}
+
+/// <summary>
+/// Računski modul s številskimi vhodi (SRS 20: splošno ogrodje ločeno od specializirane logike). Izračun je čista
+/// funkcija vhodov: brez baze, datotek in CAD-a, zato je preverljiv s testi (referenčni primeri).
+/// </summary>
+public interface ICalculator : ICalculatorInfo
+{
     IReadOnlyList<CalculatorField> Fields { get; }
     CalculationResult Calculate(IReadOnlyDictionary<string, double> inputs);
 }
@@ -68,7 +73,7 @@ public static class CalculatorExtensions
         return errors;
     }
 
-    public static bool AppliesTo(this ICalculator c, string projectTypeCode) => projectTypeCode switch
+    public static bool AppliesTo(this ICalculatorInfo c, string projectTypeCode) => projectTypeCode switch
     {
         "DEV" => c.ProjectTypes.HasFlag(CalculatorProjectTypes.Development),
         "CUS" => c.ProjectTypes.HasFlag(CalculatorProjectTypes.Customer),

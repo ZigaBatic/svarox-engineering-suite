@@ -43,30 +43,52 @@ public sealed record ComparisonRow(string Kind, string Label, string Unit, doubl
 /// Izračuni po projektu (05a, D38): kalkulator izračuna, servis shrani nov zapis s številko <c>&lt;Projekt&gt;-IZnn</c>.
 /// Zapisi se ne prepisujejo; ob nadgradnji kalkulatorja stari ostanejo z verzijo, s katero so nastali (SRS 20).
 /// </summary>
-public sealed class CalculationService(IDatabaseProvider database, IAuditTrail audit, IEnumerable<ICalculator>? calculators = null,
+public sealed class CalculationService(IDatabaseProvider database, IAuditTrail audit, IEnumerable<ICalculatorInfo>? calculators = null,
     ISemLogger? logger = null, TimeProvider? time = null)
 {
     public const string Module = "Calculators";
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
-    private readonly IReadOnlyList<ICalculator> _calculators = (calculators ?? Builtin()).ToList();
+    private readonly IReadOnlyList<ICalculatorInfo> _calculators = (calculators ?? Builtin()).ToList();
     private readonly ISemLogger _log = logger ?? NullLogger.Instance;
 
     /// <summary>Vgrajeni kalkulatorji. Novi računski moduli se dodajo sem.</summary>
-    public static IReadOnlyList<ICalculator> Builtin() => [new CantileverCalculator()];
+    public static IReadOnlyList<ICalculatorInfo> Builtin() => [new CantileverCalculator(), new Link.LinkCalculatorInfo()];
 
-    public IReadOnlyList<ICalculator> Calculators => _calculators;
+    public IReadOnlyList<ICalculatorInfo> Calculators => _calculators;
 
-    public ICalculator? Find(string code) => _calculators.FirstOrDefault(c => c.Code == code);
+    public ICalculatorInfo? Info(string code) => _calculators.FirstOrDefault(c => c.Code == code);
 
-    public IReadOnlyList<ICalculator> ForProjectType(string projectTypeCode) => _calculators.Where(c => c.AppliesTo(projectTypeCode)).ToList();
+    /// <summary>Kalkulator s številskimi vhodi (splošni obrazec).</summary>
+    public ICalculator? Find(string code) => Info(code) as ICalculator;
 
+    public IReadOnlyList<ICalculatorInfo> ForProjectType(string projectTypeCode) => _calculators.Where(c => c.AppliesTo(projectTypeCode)).ToList();
+
+    /// <summary>Izračun s številskimi vhodi: kalkulator izračuna, zapis se shrani.</summary>
     public Result<CalculationRecordRow> Save(string projectId, string calculatorCode, IReadOnlyDictionary<string, double> inputs, string? note, string user)
     {
         var calc = Find(calculatorCode);
         if (calc is null) return Result.Failure<CalculationRecordRow>("CALCULATOR_UNKNOWN", $"Kalkulator {calculatorCode} ne obstaja.");
         var result = calc.Calculate(inputs);
         if (!result.IsValid) return Result.Failure<CalculationRecordRow>("INPUT_INVALID", string.Join(Environment.NewLine, result.Errors));
+        var inputsJson = JsonSerializer.Serialize(calc.Fields.ToDictionary(f => f.Key, f => inputs[f.Key]), Json);
+        return SaveCore(projectId, calc, inputsJson, new StoredResult([.. result.Values], [.. result.Checks]), note, user);
+    }
 
+    /// <summary>
+    /// Izračun s strukturiranimi vhodi (npr. kalkulator linka): klicatelj izračuna z jedrom kalkulatorja in poda vhodni
+    /// dokument (JSON) ter rezultat; servis preveri kalkulator in vrsto projekta ter shrani nov zapis.
+    /// </summary>
+    public Result<CalculationRecordRow> SaveDocument(string projectId, string calculatorCode, string inputsJson, StoredResult results, string? note, string user)
+    {
+        var calc = Info(calculatorCode);
+        if (calc is null) return Result.Failure<CalculationRecordRow>("CALCULATOR_UNKNOWN", $"Kalkulator {calculatorCode} ne obstaja.");
+        if (results.Values.Any(v => !double.IsFinite(v.Value)))
+            return Result.Failure<CalculationRecordRow>("RESULT_INVALID", "Rezultat vsebuje neveljavno število.");
+        return SaveCore(projectId, calc, inputsJson, results, note, user);
+    }
+
+    private Result<CalculationRecordRow> SaveCore(string projectId, ICalculatorInfo calc, string inputsJson, StoredResult results, string? note, string user)
+    {
         using var c = database.OpenConnection();
         using var tx = c.BeginTransaction();
         var project = c.QuerySingleOrDefault<(string ProjectID, string ProjectNumber, string TypeCode)>("""
@@ -80,8 +102,7 @@ public sealed class CalculationService(IDatabaseProvider database, IAuditTrail a
         var now = SqliteDatabaseProvider.UtcNow(time);
         var versionId = EnsureRegistered(c, tx, calc, user, now);
         var number = NextNumber(c, tx, project.ProjectID, project.ProjectNumber);
-        var inputsJson = JsonSerializer.Serialize(calc.Fields.ToDictionary(f => f.Key, f => inputs[f.Key]), Json);
-        var resultsJson = JsonSerializer.Serialize(new StoredResult([.. result.Values], [.. result.Checks]), Json);
+        var resultsJson = JsonSerializer.Serialize(results, Json);
         var sha = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(calc.Code + "\n" + calc.Version + "\n" + inputsJson + "\n" + resultsJson)));
         var id = Guid.NewGuid().ToString();
         c.Execute("""
@@ -90,10 +111,11 @@ public sealed class CalculationService(IDatabaseProvider database, IAuditTrail a
             """, new { id, projectId, versionId, inputsJson, resultsJson, sha, number, note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(), now, user }, tx);
         tx.Commit();
 
+        var allPass = results.Checks.All(x => x.Pass);
         audit.Record(new AuditEvent(Module, "CALCULATION_SAVE", "OK")
         {
             EntityType = "Calculation", EntityId = id, ProjectId = projectId,
-            Details = new { Number = number, calc.Code, calc.Version, AllPass = result.AllPass },
+            Details = new { Number = number, calc.Code, calc.Version, AllPass = allPass },
         });
         _log.Info(Module, "Save", $"{number}: {calc.Code} {calc.Version}");
         return Result.Success(Records(projectId).Single(r => r.RecordID == id));
@@ -110,18 +132,60 @@ public sealed class CalculationService(IDatabaseProvider database, IAuditTrail a
         using var c = database.OpenConnection();
         var row = c.QuerySingleOrDefault<CalculationRecordRow>(Select + " WHERE r.RecordID = @recordId", new { recordId });
         if (row is null) return null;
-        var inputs = JsonSerializer.Deserialize<Dictionary<string, double>>(row.InputsJson ?? "{}") ?? [];
         var results = JsonSerializer.Deserialize<StoredResult>(row.ResultsJson ?? "{}") ?? new([], []);
-        return new(row, inputs, results);
+        return new(row, FlattenInputs(row.InputsJson), results);
+    }
+
+    /// <summary>
+    /// Vhodi kot ploski seznam števil za prikaz in primerjavo: številska polja JSON s potjo (npr. <c>Body.HeightZ</c>,
+    /// <c>SlotLimiters[SL01].SlotX</c>); elementi seznamov z lastnostjo Id ali Name so označeni z njo.
+    /// </summary>
+    public static Dictionary<string, double> FlattenInputs(string? json)
+    {
+        var result = new Dictionary<string, double>(StringComparer.Ordinal);
+        if (string.IsNullOrWhiteSpace(json)) return result;
+        using var doc = JsonDocument.Parse(json);
+        Walk(doc.RootElement, "");
+        return result;
+
+        void Walk(JsonElement e, string path)
+        {
+            switch (e.ValueKind)
+            {
+                case JsonValueKind.Number:
+                    result[path] = e.GetDouble();
+                    break;
+                case JsonValueKind.Object:
+                    foreach (var p in e.EnumerateObject())
+                        Walk(p.Value, path.Length == 0 ? p.Name : path + "." + p.Name);
+                    break;
+                case JsonValueKind.Array:
+                    int n = 0;
+                    foreach (var item in e.EnumerateArray())
+                    {
+                        n++;
+                        string label = n.ToString(CultureInfo.InvariantCulture);
+                        if (item.ValueKind == JsonValueKind.Object)
+                            foreach (var key in new[] { "Id", "Name" })
+                                if (item.TryGetProperty(key, out var id) && id.ValueKind == JsonValueKind.String && id.GetString() is { Length: > 0 } text)
+                                {
+                                    label = key == "Id" ? text : $"{n} {text}";
+                                    break;
+                                }
+                        Walk(item, $"{path}[{label}]");
+                    }
+                    break;
+            }
+        }
     }
 
     /// <summary>Primerjava dveh izračunov istega kalkulatorja: vhodi in rezultati (oznake in enote iz zapisa oz. kalkulatorja).</summary>
-    public static IReadOnlyList<ComparisonRow> Compare(SavedCalculation a, SavedCalculation b, ICalculator? calc)
+    public static IReadOnlyList<ComparisonRow> Compare(SavedCalculation a, SavedCalculation b, ICalculatorInfo? calc)
     {
         var rows = new List<ComparisonRow>();
         foreach (var key in a.Inputs.Keys.Union(b.Inputs.Keys))
         {
-            var f = calc?.Fields.FirstOrDefault(x => x.Key == key);
+            var f = (calc as ICalculator)?.Fields.FirstOrDefault(x => x.Key == key);
             rows.Add(new("Vhod", f?.Label ?? key, f?.Unit ?? "", a.Inputs.TryGetValue(key, out var va) ? va : null, b.Inputs.TryGetValue(key, out var vb) ? vb : null));
         }
         foreach (var key in a.Results.Values.Select(v => v.Key).Union(b.Results.Values.Select(v => v.Key)))
@@ -143,7 +207,7 @@ public sealed class CalculationService(IDatabaseProvider database, IAuditTrail a
         """;
 
     /// <summary>Kalkulator in njegova verzija v registru (Calculators, CalculatorVersions) – ustvari se ob prvem izračunu.</summary>
-    private static string EnsureRegistered(System.Data.Common.DbConnection c, System.Data.Common.DbTransaction tx, ICalculator calc, string user, string now)
+    private static string EnsureRegistered(System.Data.Common.DbConnection c, System.Data.Common.DbTransaction tx, ICalculatorInfo calc, string user, string now)
     {
         var calculatorId = c.ExecuteScalar<string?>("SELECT CalculatorID FROM Calculators WHERE Code = @Code", new { calc.Code }, tx);
         if (calculatorId is null)

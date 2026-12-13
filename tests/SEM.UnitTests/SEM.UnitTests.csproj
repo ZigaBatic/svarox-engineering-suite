@@ -21,5 +21,6 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\config\default.json" Link="config\default.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="LinkReference\**\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

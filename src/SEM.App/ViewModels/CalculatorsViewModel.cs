@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using SEM.Calculators;
+using SEM.Calculators.Link;
 using SEM.Database;
 using SEM.Projects;
 
@@ -46,7 +47,8 @@ public sealed class CalculatorsViewModel : PageViewModel
 {
     private readonly AppServices _s;
     private ProjectListRow? _project;
-    private ICalculator? _calculator;
+    private ICalculatorInfo? _calculator;
+    private LinkEditorViewModel? _link;
     private CalcRecordItem? _selectedRecord;
     private CalcRecordItem? _compareWith;
     private string _note = "";
@@ -56,14 +58,14 @@ public sealed class CalculatorsViewModel : PageViewModel
     public CalculatorsViewModel(AppServices services) : base("Kalkulatorji")
     {
         _s = services;
-        CalculateCommand = new RelayCommand(() => Calculate(), () => Calculator is not null);
-        SaveCommand = new RelayCommand(Save, () => Calculator is not null && Project is not null);
-        ResetCommand = new RelayCommand(Reset, () => Calculator is not null);
+        CalculateCommand = new RelayCommand(() => Calculate(), () => Generic is not null);
+        SaveCommand = new RelayCommand(Save, () => Generic is not null && Project is not null);
+        ResetCommand = new RelayCommand(Reset, () => Generic is not null);
         LoadInputsCommand = new RelayCommand(LoadInputs, () => SelectedRecord is not null);
     }
 
     public ObservableCollection<ProjectListRow> Projects { get; } = [];
-    public ObservableCollection<ICalculator> AvailableCalculators { get; } = [];
+    public ObservableCollection<ICalculatorInfo> AvailableCalculators { get; } = [];
     public ObservableCollection<CalcInputItem> Inputs { get; } = [];
     public ObservableCollection<CalcResultItem> Results { get; } = [];
     public ObservableCollection<CalcCheckItem> Checks { get; } = [];
@@ -95,13 +97,23 @@ public sealed class CalculatorsViewModel : PageViewModel
         }
     }
 
-    public ICalculator? Calculator
+    /// <summary>Kalkulator s splošnim obrazcem (številski vhodi); null pri kalkulatorju linka.</summary>
+    public ICalculator? Generic => _calculator as ICalculator;
+    public bool IsGeneric => Generic is not null;
+
+    /// <summary>Urejevalnik kalkulatorja linka (D39), ko je izbran.</summary>
+    public LinkEditorViewModel? Link { get => _link; private set => SetProperty(ref _link, value); }
+
+    public ICalculatorInfo? Calculator
     {
         get => _calculator;
         set
         {
             if (!SetProperty(ref _calculator, value)) return;
             Description = value is null ? "" : $"{value.Description}  (verzija {value.Version})";
+            OnPropertyChanged(nameof(Generic));
+            OnPropertyChanged(nameof(IsGeneric));
+            Link = value is LinkCalculatorInfo && Project is { } p ? CreateLink(p) : null;
             Reset();
             CalculateCommand.NotifyCanExecuteChanged();
             SaveCommand.NotifyCanExecuteChanged();
@@ -137,11 +149,28 @@ public sealed class CalculatorsViewModel : PageViewModel
 
     private CalculationService Service() => new(_s.Database, _s.Audit, logger: _s.Logger);
 
+    /// <summary>Nov urejevalnik linka; začne z vhodi zadnjega shranjenega izračuna linka v projektu.</summary>
+    private LinkEditorViewModel CreateLink(ProjectListRow project)
+    {
+        var editor = new LinkEditorViewModel(_s, project, recordId =>
+        {
+            LoadRecords();
+            SelectedRecord = Records.FirstOrDefault(x => x.Row.RecordID == recordId);
+        });
+        var last = Service().Records(project.ProjectID).LastOrDefault(r => r.CalculatorCode == LinkCalculatorInfo.CalculatorCode);
+        if (last?.InputsJson is { } json)
+        {
+            editor.Load(LinkInputDocument.Parse(json));
+            Message = $"Vhodi zadnjega izračuna linka ({last.CalculationNumber}) so v obrazcu.";
+        }
+        return editor;
+    }
+
     private void Reset()
     {
         Inputs.Clear();
-        if (Calculator is not null)
-            foreach (var f in Calculator.Fields) Inputs.Add(new(f, f.Default));
+        if (Generic is not null)
+            foreach (var f in Generic.Fields) Inputs.Add(new(f, f.Default));
         Results.Clear();
         Checks.Clear();
         Message = "";
@@ -165,8 +194,8 @@ public sealed class CalculatorsViewModel : PageViewModel
     {
         Results.Clear();
         Checks.Clear();
-        if (Calculator is null || ReadInputs() is not { } inputs) return null;
-        var r = Calculator.Calculate(inputs);
+        if (Generic is null || ReadInputs() is not { } inputs) return null;
+        var r = Generic.Calculate(inputs);
         if (!r.IsValid)
         {
             Message = string.Join("  ", r.Errors);
@@ -180,9 +209,9 @@ public sealed class CalculatorsViewModel : PageViewModel
 
     private void Save()
     {
-        if (Project is null || Calculator is null) return;
+        if (Project is null || Generic is null) return;
         if (Calculate() is not { IsValid: true } || ReadInputs() is not { } inputs) return;
-        var r = Service().Save(Project.ProjectID, Calculator.Code, inputs, Note, _s.User.Account);
+        var r = Service().Save(Project.ProjectID, Generic.Code, inputs, Note, _s.User.Account);
         if (!r.IsSuccess)
         {
             Message = r.Error!.Message;
@@ -207,14 +236,15 @@ public sealed class CalculatorsViewModel : PageViewModel
     {
         RecordDetails.Clear();
         if (SelectedRecord is null || Service().Load(SelectedRecord.Row.RecordID) is not { } saved) return;
-        var calc = Service().Find(saved.Row.CalculatorCode);
+        var calc = Service().Info(saved.Row.CalculatorCode);
+        var fields = (calc as ICalculator)?.Fields;
         RecordDetails.Add(new("Številka", saved.Row.CalculationNumber, ""));
         RecordDetails.Add(new("Kalkulator", $"{saved.Row.CalculatorName} {saved.Row.Version}", ""));
         RecordDetails.Add(new("Shranil", $"{saved.Row.CreatedBy}  {SelectedRecord.Created}", ""));
         if (saved.Row.Note is not null) RecordDetails.Add(new("Opomba", saved.Row.Note, ""));
         foreach (var (k, v) in saved.Inputs)
         {
-            var f = calc?.Fields.FirstOrDefault(x => x.Key == k);
+            var f = fields?.FirstOrDefault(x => x.Key == k);
             RecordDetails.Add(new("▸ " + (f?.Label ?? k), CalcInputItem.Format(v), f?.Unit ?? ""));
         }
         foreach (var v in saved.Results.Values) RecordDetails.Add(new("= " + v.Label, v.Text, v.Unit));
@@ -234,6 +264,12 @@ public sealed class CalculatorsViewModel : PageViewModel
             return;
         }
         Calculator = calc;
+        if (Link is not null)
+        {
+            Link.Load(LinkInputDocument.Parse(saved.Row.InputsJson ?? "{}"));
+            Message = $"Vhodi iz {saved.Row.CalculationNumber} so v obrazcu linka. Ob shranjevanju nastane nov zapis.";
+            return;
+        }
         foreach (var i in Inputs)
             if (saved.Inputs.TryGetValue(i.Field.Key, out var v)) i.Text = CalcInputItem.Format(v);
         Calculate();
@@ -253,7 +289,7 @@ public sealed class CalculatorsViewModel : PageViewModel
             Comparison.Add(new("", "Različna kalkulatorja – primerjava ni mogoča.", "", "", "", true));
             return;
         }
-        foreach (var r in CalculationService.Compare(a, b, svc.Find(a.Row.CalculatorCode)))
+        foreach (var r in CalculationService.Compare(a, b, svc.Info(a.Row.CalculatorCode)))
             Comparison.Add(new(r.Kind, r.Label, r.A is { } x ? CalcInputItem.Format(Math.Round(x, 6)) : "–",
                 r.B is { } y ? CalcInputItem.Format(Math.Round(y, 6)) : "–", r.Unit, r.Differs));
     }

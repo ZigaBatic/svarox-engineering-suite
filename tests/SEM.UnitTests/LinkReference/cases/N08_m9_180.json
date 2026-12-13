@@ -1,0 +1,129 @@
+{
+  "Description": "Druga M9 referenca, ciljni kot 180°, širše telo, V-slot z odmikom X.",
+  "Body": {
+    "HeightZ": 120,
+    "WidthX": 8,
+    "TopTaperHeightXZ": 25,
+    "TopWidthX": 3.5,
+    "BottomZ": -65,
+    "WidthY": 36,
+    "TopWidthY": 18,
+    "TaperYZStart": 20
+  },
+  "BodyClearance": 0,
+  "SlotLimiters": [
+    {
+      "Id": "SL01",
+      "Name": "Slot Limiter",
+      "SlotX": 10,
+      "SlotZ": 4,
+      "SlotOffsetX": 8,
+      "SlotOffsetZ": 0,
+      "LimiterX": 0.5,
+      "LimiterZ": 2.8,
+      "LimiterOffsetX": -3.5,
+      "LimiterOffsetZ": 0,
+      "DY": 7,
+      "Thickness": 0.5
+    },
+    {
+      "Id": "SL02",
+      "Name": "Slot Limiter",
+      "SlotX": 11,
+      "SlotZ": 4,
+      "SlotOffsetX": 9,
+      "SlotOffsetZ": 0,
+      "LimiterX": 0.5,
+      "LimiterZ": 2.8,
+      "LimiterOffsetX": -3.5,
+      "LimiterOffsetZ": 0,
+      "DY": 9,
+      "Thickness": 0.5
+    }
+  ],
+  "VSlots": [
+    {
+      "Id": "VS01",
+      "Name": "V-Slot",
+      "OuterX": 15,
+      "OuterZ": 14,
+      "InnerDistance": 8,
+      "InnerX": 8.5,
+      "InnerZ": 6,
+      "Clearance": 0,
+      "DY": 7,
+      "Thickness": 0.5
+    },
+    {
+      "Id": "VS02",
+      "Name": "V-Slot",
+      "OuterX": 15.5,
+      "OuterZ": 16,
+      "InnerDistance": 7.5,
+      "InnerX": 8.5,
+      "InnerZ": 8,
+      "Clearance": 0,
+      "DY": 7,
+      "Thickness": 0.5
+    }
+  ],
+  "Instances": [
+    {
+      "Active": true,
+      "Name": "Body-Body",
+      "DefinitionId": "BODY01",
+      "RefX": 0,
+      "Placement": "Both",
+      "RefZ": 0
+    },
+    {
+      "Active": true,
+      "Name": "Zgornji slot limiter",
+      "DefinitionId": "SL01",
+      "RefX": 0,
+      "Placement": "Both",
+      "RefZ": 0
+    },
+    {
+      "Active": true,
+      "Name": "Spodnji slot limiter",
+      "DefinitionId": "SL02",
+      "RefX": 0,
+      "Placement": "Both",
+      "RefZ": -45
+    },
+    {
+      "Active": true,
+      "Name": "Zgornji V-slot",
+      "DefinitionId": "VS01",
+      "RefX": 0.8,
+      "Placement": "Both",
+      "RefZ": 0
+    },
+    {
+      "Active": true,
+      "Name": "Spodnji V-slot",
+      "DefinitionId": "VS02",
+      "RefX": 0,
+      "Placement": "Both",
+      "RefZ": -70
+    }
+  ],
+  "Settings": {
+    "XySearchMin": -20,
+    "XySearchMax": 20,
+    "ZSearchMin": -45,
+    "ZSearchMax": 45,
+    "CoarseSegments": 32,
+    "Strategy": "MaximumFeasibleExtension",
+    "NominalPivotX": 15
+  },
+  "M9": {
+    "Pitch": 25,
+    "FanTipMax": 20,
+    "FanButtMax": 1.5,
+    "PitchLineX": 2,
+    "PitchLineZ": -5
+  },
+  "TargetAngle": 180
+}
