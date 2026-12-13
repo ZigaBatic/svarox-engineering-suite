@@ -6,7 +6,7 @@
   <ItemGroup>
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.0" />   <!-- MIT -->
     <!-- Varnostni popravek: SQLite >= 3.50.2 (CVE-2025-6965 / GHSA-2m69-gcr7-jv3q). Nadomesti 2.1.11 iz Microsoft.Data.Sqlite. -->
-    <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.3" />
+    <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
     <PackageVersion Include="Dapper" Version="2.1.66" />                  <!-- Apache 2.0 -->
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.0" />     <!-- MIT -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />  <!-- MIT -->
