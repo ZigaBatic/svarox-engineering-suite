@@ -358,6 +358,95 @@
         </DataTemplate>
 
         <!-- Uvoz projekta (faza 02e) -->
+        <DataTemplate DataType="{x:Type vm:DocumentsViewModel}">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                    <TextBlock Text="Dokumenti" Style="{StaticResource PageTitle}" Margin="0,0,16,0" />
+                    <Button Content="Osveži" Command="{Binding RefreshCommand}" VerticalAlignment="Top" Margin="0,0,8,0" />
+                    <Button Content="Preveri datoteke" Command="{Binding CheckAllCommand}" VerticalAlignment="Top"
+                            ToolTip="Primerja kontrolne vsote (SHA-256) prikazanih dokumentov z registrom" />
+                </StackPanel>
+                <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="200" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,8,0" VerticalContentAlignment="Center"
+                             ToolTip="Iskanje po številki, opisu ali ERP številki" />
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding ProjectFilters}" SelectedItem="{Binding ProjectFilter}" DisplayMemberPath="Display" />
+                </Grid>
+                <TextBox DockPanel.Dock="Bottom" Text="{Binding Message, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" Margin="0,8,0,0"
+                         MinHeight="44" FontFamily="Consolas" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="460" />
+                    </Grid.ColumnDefinitions>
+                    <DockPanel Margin="0,0,12,0">
+                        <TextBlock DockPanel.Dock="Bottom" Text="{Binding Summary}" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" />
+                        <ListView ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}">
+                            <ListView.View>
+                                <GridView>
+                                    <GridViewColumn Header="Številka" Width="170" DisplayMemberBinding="{Binding Number}" />
+                                    <GridViewColumn Header="Vrsta" Width="45" DisplayMemberBinding="{Binding Type}" />
+                                    <GridViewColumn Header="Opis" Width="200" DisplayMemberBinding="{Binding Description}" />
+                                    <GridViewColumn Header="Rev." Width="40" DisplayMemberBinding="{Binding Revision}" />
+                                    <GridViewColumn Header="Status" Width="80" DisplayMemberBinding="{Binding Status}" />
+                                    <GridViewColumn Header="Projekt" Width="80" DisplayMemberBinding="{Binding Project}" />
+                                    <GridViewColumn Header="ERP" Width="60" DisplayMemberBinding="{Binding Erp}" />
+                                </GridView>
+                            </ListView.View>
+                        </ListView>
+                    </DockPanel>
+
+                    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" IsEnabled="{Binding HasSelection}">
+                        <StackPanel Margin="8">
+                            <ItemsControl ItemsSource="{Binding Details}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,1">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="90" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Name}" Foreground="{StaticResource MutedBrush}" />
+                                            <TextBox Grid.Column="1" Text="{Binding Value, Mode=OneWay}" IsReadOnly="True" BorderThickness="0"
+                                                     Background="Transparent" TextWrapping="Wrap" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="Datoteke" FontWeight="SemiBold" Margin="0,12,0,4" />
+                            <ItemsControl ItemsSource="{Binding Files}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,0,0,6">
+                                            <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding State}">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsProblem}" Value="True">
+                                                                <Setter Property="Foreground" Value="#C0392B" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBox Text="{Binding Path, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent"
+                                                     TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Content="Odpri mapo" Command="{Binding OpenFolderCommand}" HorizontalAlignment="Left" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </DockPanel>
+        </DataTemplate>
+
         <DataTemplate DataType="{x:Type vm:ImportProjectViewModel}">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel MaxWidth="950" HorizontalAlignment="Left">

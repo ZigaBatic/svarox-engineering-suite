@@ -1,0 +1,146 @@
+using System.Data.Common;
+using Dapper;
+
+namespace SEM.Database;
+
+/// <summary>Dokument z zadnjo revizijo in glavno datoteko (za register in stran Dokumenti).</summary>
+public sealed class DocumentListRow
+{
+    public string DocumentID { get; init; } = "";
+    public string DocumentNumber { get; init; } = "";
+    public string? ErpNumber { get; init; }
+    public string? DevelopmentNumber { get; init; }
+    public string TypeCode { get; init; } = "";
+    public string? Description_SLO { get; init; }
+    public string? Description_ENG { get; init; }
+    public string? OriginProjectID { get; init; }
+    public string? OriginProjectNumber { get; init; }
+    public bool LockedForNewUse { get; init; }
+    public string RevisionID { get; init; } = "";
+    public int RevisionNumber { get; init; }
+    public string StatusCode { get; init; } = "";
+    public string StatusName { get; init; } = "";
+    public string CreatedAt { get; init; } = "";
+    public string? ModifiedAt { get; init; }
+}
+
+public sealed class DocumentFileRow
+{
+    public string FileID { get; init; } = "";
+    public string RevisionID { get; init; } = "";
+    public string FileName { get; init; } = "";
+    public string RootKey { get; init; } = "";
+    public string RelativePath { get; init; } = "";
+    public long? SizeBytes { get; init; }
+    public string? Sha256 { get; init; }
+    public string? CapturedAt { get; init; }
+}
+
+/// <summary>Register dokumentov (Documents, DocumentRevisions, DocumentFiles, DocumentModelStates, DocumentReferences). Pisanje v transakciji klicatelja.</summary>
+public sealed class DocumentRepository
+{
+    public const string DevelopmentStatus = "DEVELOPMENT";
+
+    private const string DocumentSelect = """
+        SELECT d.DocumentID, d.DocumentNumber, d.ErpNumber, d.DevelopmentNumber, t.Code AS TypeCode,
+               d.Description_SLO, d.Description_ENG, d.OriginProjectID, p.ProjectNumber AS OriginProjectNumber,
+               d.LockedForNewUse, r.RevisionID, r.RevisionNumber, s.Code AS StatusCode, s.Name_SLO AS StatusName,
+               d.CreatedAt, d.ModifiedAt
+        FROM Documents d
+        JOIN DocumentTypes t ON t.TypeID = d.TypeID
+        JOIN DocumentRevisions r ON r.DocumentID = d.DocumentID
+             AND r.RevisionNumber = (SELECT MAX(RevisionNumber) FROM DocumentRevisions WHERE DocumentID = d.DocumentID)
+        JOIN RevisionStatuses s ON s.StatusID = r.StatusID
+        LEFT JOIN Projects p ON p.ProjectID = d.OriginProjectID
+        """;
+
+    public IReadOnlyList<DocumentListRow> Documents(DbConnection c, string? projectId = null) =>
+        c.Query<DocumentListRow>(DocumentSelect + "\n" + """
+            WHERE @projectId IS NULL OR d.OriginProjectID = @projectId
+               OR d.DocumentID IN (SELECT r2.DocumentID FROM ProjectDocumentLinks l JOIN DocumentRevisions r2 ON r2.RevisionID = l.RevisionID
+                                   WHERE l.ProjectID = @projectId)
+            ORDER BY d.DocumentNumber COLLATE NOCASE
+            """, new { projectId }).ToList();
+
+    public DocumentListRow? FindByNumber(DbConnection c, string number, DbTransaction? tx = null) =>
+        c.QuerySingleOrDefault<DocumentListRow>(DocumentSelect + " WHERE d.DocumentNumber = @number COLLATE NOCASE", new { number }, tx);
+
+    public IReadOnlyList<DocumentFileRow> Files(DbConnection c, string revisionId, DbTransaction? tx = null) =>
+        c.Query<DocumentFileRow>("SELECT * FROM DocumentFiles WHERE RevisionID = @revisionId ORDER BY FileName", new { revisionId }, tx).ToList();
+
+    public IReadOnlyList<DocumentFileRow> AllFiles(DbConnection c) =>
+        c.Query<DocumentFileRow>("SELECT * FROM DocumentFiles").ToList();
+
+    public IReadOnlyList<string> ModelStates(DbConnection c, string revisionId) =>
+        c.Query<string>("SELECT Name FROM DocumentModelStates WHERE RevisionID = @revisionId ORDER BY IsPrimary DESC, Name", new { revisionId }).ToList();
+
+    /// <summary>Dokument, ki mu pripada datoteka na tej lokaciji (ne glede na velike/male črke).</summary>
+    public string? DocumentAtFile(DbConnection c, string rootKey, string relativePath, DbTransaction tx) =>
+        c.ExecuteScalar<string?>("""
+            SELECT d.DocumentNumber FROM DocumentFiles f
+            JOIN DocumentRevisions r ON r.RevisionID = f.RevisionID JOIN Documents d ON d.DocumentID = r.DocumentID
+            WHERE f.RootKey = @rootKey AND f.RelativePath = @relativePath COLLATE NOCASE
+            """, new { rootKey, relativePath }, tx);
+
+    public void InsertDocument(DbConnection c, DbTransaction tx, string documentId, string number, string typeCode, string? projectId,
+        string? descriptionSlo, string? descriptionEng, string user, string now)
+    {
+        var n = c.Execute("""
+            INSERT INTO Documents (DocumentID, DocumentNumber, TypeID, OriginProjectID, Description_SLO, Description_ENG, CreatedAt, CreatedBy)
+            SELECT @documentId, @number, TypeID, @projectId, @descriptionSlo, @descriptionEng, @now, @user FROM DocumentTypes WHERE Code = @typeCode
+            """, new { documentId, number, typeCode, projectId, descriptionSlo, descriptionEng, now, user }, tx);
+        if (n != 1) throw new InvalidOperationException($"Vrsta dokumenta {typeCode} ne obstaja.");
+    }
+
+    public void UpdateDescriptions(DbConnection c, DbTransaction tx, string documentId, string? descriptionSlo, string? descriptionEng, string user, string now) =>
+        c.Execute("""
+            UPDATE Documents SET Description_SLO = @descriptionSlo, Description_ENG = @descriptionEng, ModifiedAt = @now, ModifiedBy = @user
+            WHERE DocumentID = @documentId
+            """, new { documentId, descriptionSlo, descriptionEng, now, user }, tx);
+
+    public void InsertRevision(DbConnection c, DbTransaction tx, string revisionId, string documentId, int revisionNumber, string statusCode, string user, string now) =>
+        c.Execute("""
+            INSERT INTO DocumentRevisions (RevisionID, DocumentID, RevisionNumber, StatusID, CreatedAt, CreatedBy)
+            SELECT @revisionId, @documentId, @revisionNumber, StatusID, @now, @user FROM RevisionStatuses WHERE Code = @statusCode
+            """, new { revisionId, documentId, revisionNumber, statusCode, now, user }, tx);
+
+    public void UpdateRevisionNumber(DbConnection c, DbTransaction tx, string revisionId, int revisionNumber, string user, string now) =>
+        c.Execute("UPDATE DocumentRevisions SET RevisionNumber = @revisionNumber, ModifiedAt = @now, ModifiedBy = @user WHERE RevisionID = @revisionId",
+            new { revisionId, revisionNumber, now, user }, tx);
+
+    /// <summary>Datoteke, Model States in reference revizije se ob ponovni registraciji zamenjajo (stanje »zdaj«).</summary>
+    public void ClearRevisionDetails(DbConnection c, DbTransaction tx, string revisionId)
+    {
+        c.Execute("DELETE FROM DocumentFiles WHERE RevisionID = @revisionId", new { revisionId }, tx);
+        c.Execute("DELETE FROM DocumentModelStates WHERE RevisionID = @revisionId", new { revisionId }, tx);
+        c.Execute("DELETE FROM DocumentReferences WHERE ParentRevisionID = @revisionId", new { revisionId }, tx);
+    }
+
+    public void InsertFile(DbConnection c, DbTransaction tx, string revisionId, string fileName, string rootKey, string relativePath,
+        long size, string sha256, string user, string now) =>
+        c.Execute("""
+            INSERT INTO DocumentFiles (FileID, RevisionID, FileName, RootKey, RelativePath, SizeBytes, Sha256, CapturedAt, CreatedAt, CreatedBy)
+            VALUES (@id, @revisionId, @fileName, @rootKey, @relativePath, @size, @sha256, @now, @now, @user)
+            """, new { id = Guid.NewGuid().ToString(), revisionId, fileName, rootKey, relativePath, size, sha256, now, user }, tx);
+
+    public void InsertModelState(DbConnection c, DbTransaction tx, string revisionId, string name, bool isPrimary) =>
+        c.Execute("INSERT INTO DocumentModelStates (ModelStateID, RevisionID, Name, IsPrimary) VALUES (@id, @revisionId, @name, @isPrimary)",
+            new { id = Guid.NewGuid().ToString(), revisionId, name, isPrimary }, tx);
+
+    public void InsertReference(DbConnection c, DbTransaction tx, string parentRevisionId, string? childRevisionId, string childNumber, string referencedPath, bool resolved) =>
+        c.Execute("""
+            INSERT INTO DocumentReferences (ReferenceID, ParentRevisionID, ChildRevisionID, ChildDocumentNumber, ReferencedPath, IsResolved)
+            VALUES (@id, @parentRevisionId, @childRevisionId, @childNumber, @referencedPath, @resolved)
+            """, new { id = Guid.NewGuid().ToString(), parentRevisionId, childRevisionId, childNumber, referencedPath, resolved }, tx);
+
+    public void EnsureProjectLink(DbConnection c, DbTransaction tx, string projectId, string revisionId, string linkType, string user, string now)
+    {
+        var exists = c.ExecuteScalar<long>("SELECT COUNT(*) FROM ProjectDocumentLinks WHERE ProjectID = @projectId AND RevisionID = @revisionId AND LinkType = @linkType",
+            new { projectId, revisionId, linkType }, tx);
+        if (exists == 0)
+            c.Execute("""
+                INSERT INTO ProjectDocumentLinks (LinkID, ProjectID, RevisionID, LinkType, CreatedAt, CreatedBy)
+                VALUES (@id, @projectId, @revisionId, @linkType, @now, @user)
+                """, new { id = Guid.NewGuid().ToString(), projectId, revisionId, linkType, now, user }, tx);
+    }
+}

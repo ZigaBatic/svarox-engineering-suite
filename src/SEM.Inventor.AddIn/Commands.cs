@@ -288,6 +288,91 @@ internal static class Commands
         Dialogs.ShowText("SVAROX – Reference", r.Text, inv.MainFrameHWND);
     }
 
+    /// <summary>
+    /// 04a: registracija dokumentov odprtega modela in vseh njegovih referenc v register (samo baza, CAD se ne spreminja).
+    /// Registrirajo se datoteke v mapi projekta, ki mu pripada odprti dokument.
+    /// </summary>
+    public static void RegisterDocuments(AddInContext context)
+    {
+        var inv = context.Inventor;
+        var doc = inv.ActiveDocument;
+        if (doc is null || doc.DocumentType is not (DocumentTypeEnum.kAssemblyDocumentObject or DocumentTypeEnum.kPartDocumentObject))
+        {
+            Dialogs.Info("Odpri sestav ali kos, ki ga želiš registrirati.");
+            return;
+        }
+        if (string.IsNullOrEmpty(doc.FullFileName))
+        {
+            Dialogs.Info("Dokument še ni shranjen.");
+            return;
+        }
+
+        context.ReloadConfiguration();
+        var probe = DatabaseProbe.Probe(context.DatabaseFile);
+        if (!probe.Ok)
+        {
+            Dialogs.Warning($"Register projektov ni dosegljiv.\n\n{probe.Error}");
+            return;
+        }
+
+        var projects = context.ProjectService();
+        var (location, project) = new CadDocumentInspector(context.Paths, projects, []).Locate(doc.FullFileName);
+        if (location != CadLocation.Project || project is null)
+        {
+            Dialogs.Warning("Dokument ni v mapi nobenega projekta iz registra – registrirajo se samo dokumenti projektov.");
+            return;
+        }
+
+        var all = new List<global::Inventor.Document> { doc };
+        foreach (global::Inventor.Document d in doc.AllReferencedDocuments) all.Add(d);
+        var models = all.Where(d => d.DocumentType is DocumentTypeEnum.kPartDocumentObject or DocumentTypeEnum.kAssemblyDocumentObject).ToList();
+        var dirty = models.Count(d => d.Dirty);
+        var question = $"Registriram dokumente v projekt {project.ProjectNumber} – {project.Title}?\n\n" +
+                       $"Modelov (odprti + reference): {models.Count}. Registrirajo se samo tisti v mapi projekta.\n" +
+                       "CAD datoteke se ne spreminjajo – zapiše se samo register (številka, opis, revizija, Model States, kontrolna vsota)." +
+                       (dirty > 0 ? $"\n\nPOZOR: {dirty} dokumentov ima neshranjene spremembe – kontrolna vsota velja za shranjeno datoteko." : "");
+        if (!Dialogs.Confirm(question)) return;
+
+        var captures = models.Select(d => new DocumentCapture(DocumentReader.Read(d), DirectReferences(d))).ToList();
+        var service = new DocumentRegisterService(context.Paths, context.WritableDatabase(), projects, context.AuditTrail(), context.Logger);
+        var result = service.Register(project.ProjectID, captures, context.User.Account);
+        if (!result.IsSuccess)
+        {
+            Dialogs.Warning(result.Error!.Message);
+            return;
+        }
+
+        var report = result.Value!;
+        var r = new Report();
+        r.Raw($"Projekt {report.ProjectNumber}   {DateTime.Now:dd. MM. yyyy HH:mm}");
+        r.Section($"Novi ({report.Added.Count})");
+        foreach (var i in report.Added) r.Ok(i.Number, i.Result);
+        r.Section($"Posodobljeni ({report.Updated.Count})");
+        foreach (var i in report.Updated) r.Ok(i.Number, i.Result);
+        r.Section($"Izpuščeni ({report.Skipped.Count})");
+        foreach (var i in report.Skipped) r.Info(i.Number, $"{i.Result} – {i.File}");
+        if (report.Warnings.Count > 0)
+        {
+            r.Section("Opozorila");
+            foreach (var w in report.Warnings) r.Warn("Dokument", w);
+        }
+        r.Raw("");
+        r.Raw("CAD datoteke niso bile spremenjene. Register je viden v Engineering Managerju (stran Dokumenti).");
+        Dialogs.ShowText("SVAROX – Registracija dokumentov", r.Text, inv.MainFrameHWND);
+    }
+
+    private static List<string> DirectReferences(global::Inventor.Document d)
+    {
+        var list = new List<string>();
+        try
+        {
+            foreach (global::Inventor.FileDescriptor fd in d.File.ReferencedFileDescriptors)
+                list.Add(fd.FullFileName);
+        }
+        catch (COMException) { }
+        return list;
+    }
+
     private static string OriginName(ReferenceOrigin origin) => origin switch
     {
         ReferenceOrigin.ActiveProject => "Aktivni projekt",

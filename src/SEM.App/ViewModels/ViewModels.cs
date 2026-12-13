@@ -30,11 +30,12 @@ public sealed class MainViewModel : ObservableObject
         Overview = new OverviewViewModel(services);
         Settings = new SettingsViewModel(services);
         Projects = new ProjectsViewModel(services);
+        Documents = new DocumentsViewModel(services);
         NewProject = new NewProjectViewModel(services);
         ImportProject = new ImportProjectViewModel(services);
         Diagnostics = new DiagnosticsViewModel(services);
         Log = new LogViewModel(services);
-        Pages = [Overview, Projects, NewProject, ImportProject, Settings, Diagnostics, Log];
+        Pages = [Overview, Projects, Documents, NewProject, ImportProject, Settings, Diagnostics, Log];
 
         // Brez osnovne lokacije uporabnika takoj usmerimo v Nastavitve.
         _selectedPage = string.IsNullOrWhiteSpace(services.Configuration.StorageRoot) ? Settings : Overview;
@@ -47,6 +48,7 @@ public sealed class MainViewModel : ObservableObject
     public SettingsViewModel Settings { get; }
     public NewProjectViewModel NewProject { get; }
     public ProjectsViewModel Projects { get; }
+    public DocumentsViewModel Documents { get; }
     public ImportProjectViewModel ImportProject { get; }
     public DiagnosticsViewModel Diagnostics { get; }
     public LogViewModel Log { get; }

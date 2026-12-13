@@ -77,6 +77,16 @@ internal sealed class AddInContext
     /// <summary>Register projektov samo za branje (D30: Add-In baze ne spreminja).</summary>
     public ProjectOpenService ProjectService() => new(Paths, new SqliteDatabaseProvider(DatabaseFile, readOnly: true));
 
+    /// <summary>Baza za pisanje (faza 04: register dokumentov). Shema mora biti preverjena (DatabaseProbe) – Add-In ne migrira.</summary>
+    public SqliteDatabaseProvider WritableDatabase() => new(DatabaseFile);
+
+    public SqliteAuditTrail AuditTrail()
+    {
+        var db = WritableDatabase();
+        var userId = new UserRegistry(db).EnsureUser(User);
+        return new SqliteAuditTrail(db, () => userId, Logger);
+    }
+
     /// <summary>
     /// Zapis v Audit (samo dodajanje). Edino pisanje Add-Ina v bazo; shema mora biti preverjena (DatabaseProbe),
     /// Add-In ne migrira. Napaka zapisa ne ustavi Inventorja – gre v log.
@@ -85,9 +95,7 @@ internal sealed class AddInContext
     {
         try
         {
-            var db = new SqliteDatabaseProvider(DatabaseFile);
-            var userId = new UserRegistry(db).EnsureUser(User);
-            new SqliteAuditTrail(db, () => userId, Logger).Record(auditEvent);
+            AuditTrail().Record(auditEvent);
         }
         catch (Exception ex)
         {
