@@ -127,6 +127,13 @@ public sealed class CalculationService(IDatabaseProvider database, IAuditTrail a
         return c.Query<CalculationRecordRow>(Select + " WHERE r.ProjectID = @projectId ORDER BY r.CreatedAt, r.CalculationNumber", new { projectId }).ToList();
     }
 
+    /// <summary>Vsi zapisi enega kalkulatorja (vseh projektov), najnovejši prvi.</summary>
+    public IReadOnlyList<CalculationRecordRow> RecordsOf(string calculatorCode)
+    {
+        using var c = database.OpenConnection();
+        return c.Query<CalculationRecordRow>(Select + " WHERE c.Code = @calculatorCode ORDER BY r.CreatedAt DESC, r.CalculationNumber DESC", new { calculatorCode }).ToList();
+    }
+
     public SavedCalculation? Load(string recordId)
     {
         using var c = database.OpenConnection();

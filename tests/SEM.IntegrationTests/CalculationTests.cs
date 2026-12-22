@@ -135,5 +135,7 @@ public class LinkCalculationStorageTests
         Assert.Contains(loaded.Results.Values, v => v.Key == "Z-.Angle");
         Assert.Contains(loaded.Results.Values, v => v.Key == "CAD.SL01_Slot_X" && v.Value == 10);
         Assert.Equal("M9", LinkInputDocument.Parse(loaded.Row.InputsJson!).AmmoLink);
+        Assert.Equal(["R30_0001-IZ01"], svc.RecordsOf(LinkCalculatorInfo.CalculatorCode).Select(r => r.CalculationNumber));
+        Assert.Empty(svc.RecordsOf("NEUTRAL_CANTILEVER"));
     }
 }

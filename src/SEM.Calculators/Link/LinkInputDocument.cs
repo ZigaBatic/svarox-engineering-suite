@@ -30,6 +30,20 @@ public sealed class LinkInputDocument
         PropertyNameCaseInsensitive = true,
     };
 
+    /// <summary>Nevtralni primer (izmišljene vrednosti) – za shemo, dokler ni naložen izračun.</summary>
+    public static LinkInputDocument Example() => new()
+    {
+        Description = "Nevtralni primer",
+        Body = new LinkBody(120, 6, 25, 3.5, -65, 36, 18, 20),
+        SlotLimiters = [new("SL01", "Slot Limiter", 10, 4, 8, 0, 0.5, 2.8, -3.5, 0, 7, 0.5), new("SL02", "Slot Limiter", 11, 4, 9, 0, 0.5, 2.8, -3.5, 0, 9, 0.5)],
+        VSlots = [new("VS01", "V-Slot", 15, 14, 8, 8.5, 6, 0, 7, 0.5), new("VS02", "V-Slot", 15.5, 16, 7.5, 8.5, 8, 0, 7, 0.5)],
+        Instances =
+        [
+            new(true, "Limiter 1", "SL01", 0, YPlacement.Both, 0), new(true, "Limiter 2", "SL02", 0, YPlacement.Both, -45),
+            new(true, "V-slot 1", "VS01", 0, YPlacement.Both, 0), new(true, "V-slot 2", "VS02", 0, YPlacement.Both, -70),
+        ],
+    };
+
     public static LinkInputDocument Parse(string json) =>
         JsonSerializer.Deserialize<LinkInputDocument>(json, Json) ?? throw new JsonException("Prazen dokument vhodov linka.");
 

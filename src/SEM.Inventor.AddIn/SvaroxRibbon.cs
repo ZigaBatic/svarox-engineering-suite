@@ -46,6 +46,9 @@ internal sealed class SvaroxRibbon(global::Inventor.Application inventor, AddInC
         var revision = AddButton("Nova revizija", "id_SvaroxRevision",
             "Začni novo revizijo izdanega razvojnega kosa (v registru nazaj v razvoj). Datoteke se ne spremenijo.",
             Icons.Create(Icons.Edit, Icons.Orange), _ => Commands.StartRevision(context));
+        var linkDimensions = AddButton("Kote linka", "id_SvaroxLinkDimensions",
+            "Povezovanje kot linka s parametri kalkulatorja (D40): seznam kot, osvetlitev, shema linka, predlogi po vrednostih iz izračuna ali Excela. Dokument se samo posodobi – shraniš ga sam.",
+            Icons.Create(Icons.Ruler, Icons.Teal), _ => LinkDimensionCommands.Show(context));
         var diagnostics = AddButton("Diagnostika", "id_SvaroxDiagnostics",
             "Diagnostika Add-Ina: Inventor, konfiguracija, baza, aktivni projekt, Application Options.",
             Icons.Create(Icons.Diagnostics, Icons.Green), _ => Commands.ShowDiagnostics(context));
@@ -66,6 +69,7 @@ internal sealed class SvaroxRibbon(global::Inventor.Application inventor, AddInC
                 panel.CommandControls.AddButton(register, true, true, "", false);
                 panel.CommandControls.AddButton(release, true, true, "", false);
                 panel.CommandControls.AddButton(revision, true, true, "", false);
+                if (name is "Part" or "Assembly") panel.CommandControls.AddButton(linkDimensions, true, true, "", false);
                 panel.CommandControls.AddButton(diagnostics, true, true, "", false);
                 _ribbonsWithTab.Add(name);
             }

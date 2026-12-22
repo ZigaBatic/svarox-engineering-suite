@@ -28,6 +28,7 @@
     <ProjectReference Include="..\SEM.Logging\SEM.Logging.csproj" />
     <ProjectReference Include="..\SEM.Database\SEM.Database.csproj" />
     <ProjectReference Include="..\SEM.Projects\SEM.Projects.csproj" />
+    <ProjectReference Include="..\SEM.Calculators\SEM.Calculators.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\config\default.json" Link="config\default.json" CopyToOutputDirectory="PreserveNewest" />
