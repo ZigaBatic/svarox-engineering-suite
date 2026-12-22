@@ -9,7 +9,7 @@
     <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.3" />
     <PackageVersion Include="Dapper" Version="2.1.66" />                  <!-- Apache 2.0 -->
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.0" />     <!-- MIT -->
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />  <!-- MIT -->
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />  <!-- MIT -->
     <PackageVersion Include="xunit" Version="2.9.3" />                     <!-- Apache 2.0 -->
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.0" /> <!-- Apache 2.0 -->
   </ItemGroup>
