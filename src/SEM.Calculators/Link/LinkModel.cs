@@ -28,6 +28,19 @@ public sealed record LinkBody(
         (TopWidthX / 2, ZTop), (-TopWidthX / 2, ZTop), (-WidthX / 2, ZTaperXZ),
     ];
 
+    /// <summary>Profil YZ (spodaj polna širina, od Z_Taper_YZ linearno do vrha; Geometry_3D F10:G15).</summary>
+    public (double Y, double Z)[] ProfileYZ() =>
+    [
+        (-WidthY / 2, ZBottom), (WidthY / 2, ZBottom), (WidthY / 2, ZTaperYZ),
+        (TopWidthY / 2, ZTop), (-TopWidthY / 2, ZTop), (-WidthY / 2, ZTaperYZ),
+    ];
+
+    /// <summary>Polovična širina v X pri višini Z (profil XZ).</summary>
+    public double HalfWidthXAt(double z) =>
+        z <= ZTaperXZ ? WidthX / 2
+        : z >= ZTop ? TopWidthX / 2
+        : WidthX / 2 + (z - ZTaperXZ) / (ZTop - ZTaperXZ) * (TopWidthX / 2 - WidthX / 2);
+
     /// <summary>Polovična širina v Y pri višini Z (profil YZ, Solver_Adaptive BF).</summary>
     public double HalfWidthYAt(double z) =>
         z <= ZTaperYZ ? WidthY / 2

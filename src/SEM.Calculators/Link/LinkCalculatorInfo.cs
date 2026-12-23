@@ -11,7 +11,7 @@ public sealed class LinkCalculatorInfo : ICalculatorInfo
     /// <summary>1.0.0 = računsko enako Excelu V8.38 (referenčni primeri v testih).</summary>
     public string Version => "1.0.0";
     public CalculatorProjectTypes ProjectTypes => CalculatorProjectTypes.Development;
-    public string Description => "Koti členov v 6 smereh (TWIST, FAN, BEND) iz kontaktov slot limiter, V-slot in Body-Body; primerjava s strelivnim členom; parametri za CAD. Računsko enako Excelu V8.38.";
+    public string Description => "Koti členov v 6 smereh (TWIST, FAN, BEND) iz kontaktov slot limiter, V-slot in Body-Body; primerjava s strelivnim členom; parametri za CAD; grafi za preverjanje. Izhodišče Excel V8.38 (vhodi se lahko uvozijo iz Excela).";
 
     /// <summary>Rezultat za zapis izračuna: ključne vrednosti, preverjanja in parametri za CAD.</summary>
     public static StoredResult ToStored(LinkResult r)

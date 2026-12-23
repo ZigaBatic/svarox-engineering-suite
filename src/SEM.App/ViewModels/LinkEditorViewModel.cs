@@ -7,6 +7,9 @@ using Microsoft.Win32;
 using SEM.Calculators;
 using SEM.Calculators.Link;
 using SEM.Database;
+using SEM.Domain.Projects;
+using SEM.Logging;
+using SEM.Projects;
 
 namespace SEM.App.ViewModels;
 
@@ -123,6 +126,9 @@ public sealed record LinkM9Item(string Label, string Tip, string Butt);
 /// Kalkulator linka (05b, D39): vhodi (telo, definicije, instance, nastavitve, strelivni člen), izračun z jedrom
 /// <see cref="LinkCalculation"/> (enako Excelu V8.38), shranjevanje kot <c>IZnn</c>, uvoz iz Excela, register strelivnih členov.
 /// </summary>
+/// <summary>Skupina grafov kalkulatorja linka (D39).</summary>
+public sealed record LinkChartGroup(string Name, IReadOnlyList<LinkChart> Charts);
+
 public sealed class LinkEditorViewModel : ObservableObject
 {
     private readonly AppServices _s;
@@ -164,6 +170,7 @@ public sealed class LinkEditorViewModel : ObservableObject
     public ObservableCollection<LinkM9Item> M9Rows { get; } = [];
     public ObservableCollection<ILogicExportRow> ExportRows { get; } = [];
     public ObservableCollection<GeometryParameter> GeometryRows { get; } = [];
+    public ObservableCollection<LinkChartGroup> ChartGroups { get; } = [];
 
     public IRelayCommand ImportCommand { get; }
     public IRelayCommand CalculateCommand { get; }
@@ -266,7 +273,7 @@ public sealed class LinkEditorViewModel : ObservableObject
 
     private void ClearResults()
     {
-        Directions.Clear(); M9Rows.Clear(); ExportRows.Clear(); GeometryRows.Clear();
+        Directions.Clear(); M9Rows.Clear(); ExportRows.Clear(); GeometryRows.Clear(); ChartGroups.Clear();
     }
 
     private (LinkInputDocument Doc, LinkResult Result)? Calculate()
@@ -295,6 +302,8 @@ public sealed class LinkEditorViewModel : ObservableObject
         }
         foreach (var x in r.ILogicExport) ExportRows.Add(x);
         foreach (var g in r.Geometry) GeometryRows.Add(g);
+        foreach (var group in LinkCharts.Build(doc.ToInput(), r).GroupBy(c => c.Group))
+            ChartGroups.Add(new(group.Key, group.ToList()));
         var infeasible = r.Directions.Where(x => x.Angle is null).Select(x => x.Direction.Label).ToList();
         Message = "Izračunano (ni shranjeno)."
             + (infeasible.Count > 0 ? $" Brez izvedljivega kota: {string.Join(", ", infeasible)}." : "")
@@ -317,6 +326,21 @@ public sealed class LinkEditorViewModel : ObservableObject
         _saved(saved.Value.RecordID);
     }
 
+    private string? ProjectFolder()
+    {
+        try
+        {
+            var folder = new ProjectRegisterService(_s.Paths, NumberingRules.FromConfiguration(_s.Configuration), _s.Storage, _s.Database, _s.Audit, _s.Logger)
+                .ProjectFolder(_project);
+            return folder is not null && Directory.Exists(folder) ? folder : null;
+        }
+        catch (Exception ex)
+        {
+            _s.Logger.Warning("App", "LinkCalculator", $"Mapa projekta ni dosegljiva: {ex.Message}");
+            return null;
+        }
+    }
+
     private void Import()
     {
         var dlg = new OpenFileDialog
@@ -324,6 +348,8 @@ public sealed class LinkEditorViewModel : ObservableObject
             Title = "Uvozi vhode iz Excela (generic_3D_link_geometry.xlsx)",
             Filter = "Excel (*.xlsx)|*.xlsx",
         };
+        // dialog se odpre v mapi projekta (ne v zadnji uporabljeni mapi Windows)
+        if (ProjectFolder() is { } folder) dlg.InitialDirectory = folder;
         if (dlg.ShowDialog() != true) return;
         var r = LinkExcelImporter.Read(dlg.FileName);
         if (r.Document is null)
